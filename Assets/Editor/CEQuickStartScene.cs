@@ -70,7 +70,8 @@ namespace CivilizationExchange.EditorTools
             Selection.activeGameObject = player;
             EditorGUIUtility.PingObject(player);
             Debug.Log("[CivilizationExchange] Created " + scenePath +
-                ". Press Play and use WASD + mouse to test.");
+                      ". Press Play and use WASD + mouse to test.");
         }
     }
 }
+#endif
