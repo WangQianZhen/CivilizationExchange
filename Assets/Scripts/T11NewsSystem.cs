@@ -96,6 +96,14 @@ namespace CivilizationExchange
             return true;
         }
 
+        public int LastTemplateIndex=>lastIndex;
+        public int LastResolvedRun=>lastRun;
+        public void Restore(IEnumerable<NewsRecord> records,int run,int index,bool isUnread)
+        {
+            history.Clear();
+            if(records!=null)foreach(var record in records){if(history.Count>=12)break;history.Add(record);}
+            lastRun=Mathf.Max(0,run);lastIndex=index>=0&&index<Pool.Length?index:-1;unread=isUnread&&history.Count>0;
+        }
         public void MarkRead() { unread = false; }
     }
 }

@@ -26,6 +26,13 @@ namespace CivilizationExchange
         public string LastPriceChangeText { get; private set; } =
             "No mission price change yet.";
 
+        public void Restore(decimal cash,decimal price,int shares,string message,string change)
+        {
+            Cash=Math.Max(0m,cash);SharePrice=Math.Max(.01m,price);Shares=Math.Max(0,shares);
+            LastMessage=message??"Choose a share quantity, then BUY or SELL.";
+            LastPriceChangeText=change??"No mission price change yet.";
+        }
+
         private static string Money(decimal amount) =>
             amount.ToString("N2", CultureInfo.InvariantCulture);
 

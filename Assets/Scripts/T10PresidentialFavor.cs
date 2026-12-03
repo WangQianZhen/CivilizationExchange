@@ -31,6 +31,13 @@ namespace CivilizationExchange
         public string LastPolicyMessage { get; private set; } =
             "No exceptional policy announced.";
 
+        public void Restore(int favor,int events,bool triggered,string change,string policy)
+        {
+            Favor=Mathf.Clamp(favor,0,100);PolicyEventCount=Mathf.Max(0,events);LastResultTriggeredPolicy=triggered;
+            LastFavorChange=change??"Favor: 50/100 (starting neutral)";
+            LastPolicyMessage=policy??"No exceptional policy announced.";
+        }
+
         public void ApplyMissionResult(bool success, T09StockMarket market)
         {
             int previous = Favor;
