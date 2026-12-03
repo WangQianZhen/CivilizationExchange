@@ -7,6 +7,8 @@ namespace CivilizationExchange
     {
         private Transform model;
         private Camera viewCamera;
+        private R04PawnMotion motion;
+        private Material markerMaterial;
 
         public static void Attach(GameObject actor, string prefabName)
         {
@@ -94,6 +96,8 @@ namespace CivilizationExchange
             R03PawnVisual visual = actor.AddComponent<R03PawnVisual>();
             visual.model = instance.transform;
             visual.viewCamera = Camera.main;
+            visual.motion = actor.AddComponent<R04PawnMotion>();
+            visual.motion.Initialize(instance.transform, prefabName == "PlayerPawn");
             visual.LateUpdate();
             // A small ground ring makes white enemies readable even under
             // a dark camera angle or if their paper silhouette is occluded.
@@ -116,6 +120,7 @@ namespace CivilizationExchange
             {
                 var mat = new Material(shader);
                 ring.sharedMaterial = mat;
+                markerMaterial = mat;
             }
             ring.startColor = ring.endColor = new Color(1f, .55f, .3f);
             for (int i = 0; i < 32; i++)
@@ -140,7 +145,16 @@ namespace CivilizationExchange
                 facing.y = 0f;
             }
             if (facing.sqrMagnitude > .0001f)
-                model.rotation = Quaternion.LookRotation(facing, Vector3.up);
+            {
+                Quaternion facingRotation = Quaternion.LookRotation(facing, Vector3.up);
+                if (motion != null) motion.RenderPose(facingRotation);
+                else model.rotation = facingRotation;
+            }
+        }
+
+        private void OnDestroy()
+        {
+            if (markerMaterial != null) Destroy(markerMaterial);
         }
     }
 }

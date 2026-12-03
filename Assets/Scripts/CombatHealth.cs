@@ -17,6 +17,7 @@ namespace CivilizationExchange
         public void ResetToMaximum()
         {
             CurrentHealth = maxHealth;
+            GetComponent<R04PawnMotion>()?.ResetPose();
         }
 
         public void RestoreHealth(float amount)
@@ -32,10 +33,13 @@ namespace CivilizationExchange
 
             CurrentHealth = Mathf.Max(0f, CurrentHealth - amount);
             Debug.Log(name + " HP: " + CurrentHealth + "/" + maxHealth);
+            R04PawnMotion motion = GetComponent<R04PawnMotion>();
+            motion?.PlayHit();
 
             if (CurrentHealth <= 0f)
             {
                 Debug.Log(name + " defeated!");
+                motion?.PlayDefeat(destroyOnDeath);
                 if (destroyOnDeath)
                     Destroy(gameObject);
             }

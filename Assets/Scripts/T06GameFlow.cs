@@ -126,6 +126,7 @@ namespace CivilizationExchange
             if (map == null) return;
             Time.timeScale = 1f;
             map.EnterCurrentRoom(playerTransform);
+            playerTransform.GetComponent<R04PawnMotion>()?.PlaySpawn();
             phase = Phase.Battle;
             SetGameplayEnabled(true);
         }

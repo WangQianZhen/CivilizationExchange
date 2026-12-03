@@ -1,0 +1,158 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace CivilizationExchange
+{
+    // Visual-only animation. Never moves the actor root or its collider.
+    public sealed class R04PawnMotion : MonoBehaviour
+    {
+        private Transform model;
+        private bool player, defeated;
+        private Vector3 basePosition, baseScale, previous;
+        private float clock, attack, hit, spawn, defeatTime, moving;
+        private float blinkAt = 2.5f;
+        private readonly List<Transform> eyes = new List<Transform>();
+        private readonly List<Vector3> eyeScales = new List<Vector3>();
+        private Renderer[] renderers;
+        private MaterialPropertyBlock block;
+        private bool flashing;
+
+        public void Initialize(Transform visual, bool isPlayer)
+        {
+            model = visual;
+            player = isPlayer;
+            basePosition = model.localPosition;
+            baseScale = model.localScale;
+            previous = transform.position;
+            renderers = model.GetComponentsInChildren<Renderer>(true);
+            block = new MaterialPropertyBlock();
+            foreach (Transform child in model.GetComponentsInChildren<Transform>(true))
+            {
+                if (!child.name.StartsWith("RoundEye") && !child.name.StartsWith("Pupil")) continue;
+                eyes.Add(child);
+                eyeScales.Add(child.localScale);
+            }
+            if (!player) PlaySpawn();
+        }
+
+        public void PlayAttack() { if (!defeated) attack = .18f; }
+        public void PlayHit() { if (!defeated) hit = .22f; }
+        public void PlaySpawn() { if (!defeated) spawn = .4f; }
+
+        public void ResetPose()
+        {
+            defeated = false;
+            attack = hit = spawn = defeatTime = moving = clock = 0f;
+            blinkAt = 2.5f;
+            previous = transform.position;
+            if (model == null) return;
+            model.localPosition = basePosition;
+            model.localScale = baseScale;
+            SetFlash(false);
+            SetBlink(1f);
+        }
+
+        public void PlayDefeat(bool destroyActor)
+        {
+            if (defeated || model == null) return;
+            defeated = true;
+            defeatTime = 0f;
+            SetFlash(false);
+            SetBlink(1f);
+            if (destroyActor)
+            {
+                // Keep the visual briefly under the room, not under the
+                // immediately destroyed gameplay actor. Room cleanup still owns it.
+                Transform detached = model;
+                detached.SetParent(transform.parent, true);
+                detached.gameObject.AddComponent<R04PaperDefeat>().Begin();
+                model = null;
+            }
+        }
+
+        private void SetBlink(float factor)
+        {
+            for (int i = 0; i < eyes.Count; i++)
+                if (eyes[i] != null)
+                {
+                    Vector3 s = eyeScales[i];
+                    s.y *= factor;
+                    eyes[i].localScale = s;
+                }
+        }
+
+        private void SetFlash(bool on)
+        {
+            if (flashing == on || renderers == null) return;
+            flashing = on;
+            foreach (Renderer renderer in renderers)
+            {
+                if (renderer == null) continue;
+                for (int i = 0; i < renderer.sharedMaterials.Length; i++)
+                {
+                    renderer.GetPropertyBlock(block, i);
+                    if (on)
+                    {
+                        block.SetColor("_BaseColor", new Color(1f,.33f,.28f));
+                        renderer.SetPropertyBlock(block, i);
+                    }
+                    else
+                    {
+                        // These R02 visual-only instances have no preexisting
+                        // per-material overrides. Shared art assets stay intact.
+                        renderer.SetPropertyBlock(null, i);
+                    }
+                    block.Clear();
+                }
+            }
+        }
+
+        public void RenderPose(Quaternion facing)
+        {
+            if (model == null) return;
+            if (defeated)
+            {
+                // The result screen pauses gameplay immediately. Only the
+                // paper fall advances on unscaled time.
+                defeatTime = Mathf.Min(.55f, defeatTime + Time.unscaledDeltaTime);
+                float p = Mathf.SmoothStep(0f,1f,defeatTime/.55f);
+                model.localPosition = basePosition;
+                model.localScale = baseScale;
+                model.rotation = facing * Quaternion.Euler(78f*p,0f,12f*p);
+                return;
+            }
+
+            float dt = Time.deltaTime;
+            Vector3 displacement = transform.position - previous;
+            displacement.y = 0;
+            previous = transform.position;
+            if (dt > 0f)
+            {
+                // Ignore teleports between rooms.
+                float speed = displacement.magnitude > 2f ? 0f : displacement.magnitude / dt;
+                moving = Mathf.MoveTowards(moving, speed > .15f ? 1f : 0f, dt*9f);
+                clock += dt;
+                attack = Mathf.Max(0, attack-dt);
+                hit = Mathf.Max(0, hit-dt);
+                spawn = Mathf.Max(0, spawn-dt);
+                if (clock > blinkAt + .14f) blinkAt = clock + 2.6f;
+            }
+            float wave = Mathf.Sin(clock * (player ? 12f : 15f));
+            float idle = Mathf.Sin(clock*3f)*.018f*(1f-moving);
+            float hop = Mathf.Abs(wave)*.12f*moving;
+            float recoil = Mathf.Sin(Mathf.PI * attack/.18f);
+            float shake = Mathf.Sin(hit*90f)*(hit/.22f)*.065f;
+            float entry = 1f-spawn/.4f;
+            float stretch = spawn > 0f ? Mathf.Lerp(.45f,1f,entry) + Mathf.Sin(entry*Mathf.PI)*.13f : 1f;
+            model.localPosition = basePosition + Vector3.up*(hop + (spawn>0f ? .17f*Mathf.Sin(entry*Mathf.PI) : 0f));
+            model.localScale = Vector3.Scale(baseScale,new Vector3(1f-idle, (1f+idle)*stretch, 1f));
+            // Recoil is a stylized paper pose, not a gameplay direction change.
+            model.rotation = facing * Quaternion.Euler((player ? -11f : 15f)*recoil,0f, wave*6f*moving+shake*90f);
+            model.position += facing * Vector3.right * shake;
+            SetFlash(hit > .11f);
+            float blink = clock >= blinkAt && clock < blinkAt+.14f
+                ? Mathf.Max(.08f,Mathf.Abs((clock-blinkAt)/.07f-1f)) : 1f;
+            SetBlink(blink);
+        }
+    }
+}

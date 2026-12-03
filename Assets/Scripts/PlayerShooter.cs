@@ -96,6 +96,7 @@ namespace CivilizationExchange
             CombatProjectile projectile = shot.AddComponent<CombatProjectile>();
             projectile.Initialize(direction, transform, attackDamage);
 
+            GetComponent<R04PawnMotion>()?.PlayAttack();
             ShotsFired++;
             LastShotInput = mouseAttack ? "Mouse Left" : "Keyboard J";
             if (ShotsFired <= 3)

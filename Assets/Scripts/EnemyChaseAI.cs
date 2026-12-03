@@ -75,6 +75,7 @@ namespace CivilizationExchange
                 nextAttackAt = Time.time + attackCooldown;
                 if (targetHealth != null)
                 {
+                    GetComponent<R04PawnMotion>()?.PlayAttack();
                     targetHealth.TakeDamage(attackDamage);
                     Debug.Log(name + " attacked Player for " + attackDamage);
                 }
