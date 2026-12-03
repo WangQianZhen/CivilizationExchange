@@ -4,21 +4,22 @@ using UnityEngine.SceneManagement;
 namespace CivilizationExchange
 {
     /// <summary>
-    /// T05 workshop bootstrap. Enables a playable chase-and-boss test
-    /// in Battle_T03 without an Editor menu, Tag or manual component setup.
-    /// This only runs when the active scene is named Battle_T03.
+    /// T05.2 runtime-only repair: guarantee a damageable Player, enabled
+    /// PlayerShooter, chasing training dummy and boss in Battle_T03.
     /// </summary>
     public sealed class T05BattleBootstrap : MonoBehaviour
     {
         private const string TargetScene = "Battle_T03";
         private CombatHealth playerHealth;
-        private bool playerWasPresent;
+        private PlayerShooter shooter;
         private bool initialized;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void InitializeOnSceneLoad()
         {
             if (SceneManager.GetActiveScene().name != TargetScene)
+                return;
+            if (FindFirstObjectByType<T05BattleBootstrap>() != null)
                 return;
 
             GameObject runner = new GameObject("T05 Runtime Battle Setup");
@@ -30,73 +31,85 @@ namespace CivilizationExchange
             TopDownPlayerController controller = FindFirstObjectByType<TopDownPlayerController>();
             if (controller == null)
             {
-                Debug.LogWarning("[T05] Player controller not found in Battle_T03.");
+                Debug.LogError("[T05] Missing TopDownPlayerController in Battle_T03.");
                 return;
             }
 
             GameObject player = controller.gameObject;
-            playerWasPresent = true;
             playerHealth = player.GetComponent<CombatHealth>();
-
             if (playerHealth == null)
             {
                 playerHealth = player.AddComponent<CombatHealth>();
                 playerHealth.maxHealth = 100f;
-                // AddComponent calls Awake immediately; set starting HP to 100
-                // before gameplay begins by adding an initialization API below.
                 playerHealth.ResetToMaximum();
             }
 
-            GameObject dummy = GameObject.Find("T04 Training Dummy");
-            if (dummy != null)
+            shooter = player.GetComponent<PlayerShooter>();
+            if (shooter == null)
             {
-                CombatHealth dummyHealth = dummy.GetComponent<CombatHealth>();
-                if (dummyHealth == null)
-                {
-                    dummyHealth = dummy.AddComponent<CombatHealth>();
-                    dummyHealth.maxHealth = 30f;
-                    dummyHealth.ResetToMaximum();
-                }
-
-                EnemyChaseAI chase = dummy.GetComponent<EnemyChaseAI>();
-                if (chase == null)
-                    chase = dummy.AddComponent<EnemyChaseAI>();
-                chase.target = player.transform;
-            }
-            else
-            {
-                Debug.LogWarning("[T05] T04 Training Dummy is missing.");
+                shooter = player.AddComponent<PlayerShooter>();
+                Debug.Log("[T05] PlayerShooter was missing; attached automatically.");
             }
 
-            if (GameObject.Find("T05 Boss") == null)
+            // A disabled component explains movement working while click has no effect.
+            if (!shooter.enabled)
             {
-                GameObject boss = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-                boss.name = "T05 Boss";
-                boss.transform.position = new Vector3(-5f, 1.5f, 5f);
-                boss.transform.localScale = Vector3.one * 1.5f;
-
-                CombatHealth bossHealth = boss.AddComponent<CombatHealth>();
-                bossHealth.maxHealth = 120f;
-                bossHealth.ResetToMaximum();
-
-                EnemyChaseAI bossChase = boss.AddComponent<EnemyChaseAI>();
-                bossChase.target = player.transform;
-                bossChase.moveSpeed = 1.5f;
-                bossChase.stoppingDistance = 2f;
-                bossChase.attackRange = 2.3f;
-                bossChase.attackDamage = 20f;
-                bossChase.attackCooldown = 1.7f;
-                bossChase.detectionRange = 25f;
-
-                // URP may use a material that does not expose _Color;
-                // color is cosmetic and is not needed for functionality.
-                Renderer renderer = boss.GetComponent<Renderer>();
-                if (renderer != null && renderer.material.HasProperty("_BaseColor"))
-                    renderer.material.SetColor("_BaseColor", new Color(0.78f, 0.24f, 0.25f));
+                shooter.enabled = true;
+                Debug.Log("[T05] Re-enabled PlayerShooter.");
             }
+            if (shooter.worldCamera == null)
+                shooter.worldCamera = Camera.main;
+
+            EnsureEnemy(
+                "T04 Training Dummy", new Vector3(4f, 1.05f, 4f),
+                30f, 2.2f, 10f, 1.2f, 1.4f, 1.7f, player.transform);
+
+            EnsureEnemy(
+                "T05 Boss", new Vector3(-5f, 1.5f, 5f),
+                120f, 1.5f, 20f, 1.7f, 2f, 2.3f, player.transform);
 
             initialized = true;
-            Debug.Log("[T05] Enemy chase, Player HP and test Boss are ready.");
+            Debug.Log("[T05] Combat ready: mouse-left or J to shoot; two enemies available.");
+        }
+
+        private static void EnsureEnemy(string objectName, Vector3 position,
+            float maxHp, float speed, float damage, float cooldown,
+            float stopDistance, float range, Transform target)
+        {
+            GameObject enemy = GameObject.Find(objectName);
+            if (enemy == null)
+            {
+                enemy = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+                enemy.name = objectName;
+                enemy.transform.position = position;
+                if (objectName == "T05 Boss")
+                    enemy.transform.localScale = Vector3.one * 1.5f;
+                Debug.Log("[T05] Spawned missing enemy: " + objectName);
+            }
+
+            CombatHealth health = enemy.GetComponent<CombatHealth>();
+            if (health == null)
+            {
+                health = enemy.AddComponent<CombatHealth>();
+                health.maxHealth = maxHp;
+                health.ResetToMaximum();
+            }
+            else if (objectName == "T05 Boss")
+            {
+                health.maxHealth = maxHp;
+                health.ResetToMaximum();
+            }
+
+            EnemyChaseAI ai = enemy.GetComponent<EnemyChaseAI>();
+            if (ai == null) ai = enemy.AddComponent<EnemyChaseAI>();
+            ai.enabled = true;
+            ai.target = target;
+            ai.moveSpeed = speed;
+            ai.attackDamage = damage;
+            ai.attackCooldown = cooldown;
+            ai.stoppingDistance = stopDistance;
+            ai.attackRange = range;
+            ai.detectionRange = 25f;
         }
 
         private void OnGUI()
@@ -104,20 +117,27 @@ namespace CivilizationExchange
             if (!initialized) return;
 
             bool alive = playerHealth != null;
-            int remainingEnemies = FindObjectsByType<EnemyChaseAI>(FindObjectsSortMode.None).Length;
+            int enemies = FindObjectsByType<EnemyChaseAI>(FindObjectsSortMode.None).Length;
+            int shots = shooter != null ? shooter.ShotsFired : 0;
+            bool mouseAvailable = UnityEngine.InputSystem.Mouse.current != null;
 
-            GUI.Box(new Rect(12f, 12f, 300f, 104f), "Civilization Exchange - T05");
-            string hp = alive
-                ? playerHealth.CurrentHealth.ToString("0") + "/" + playerHealth.maxHealth.ToString("0")
-                : "0/100";
-            GUI.Label(new Rect(22f, 36f, 270f, 22f), "Player HP: " + hp);
-            GUI.Label(new Rect(22f, 56f, 270f, 22f), "Remaining enemies: " + remainingEnemies);
-            GUI.Label(new Rect(22f, 76f, 270f, 22f), "WASD: move    Left-click: fire");
+            GUI.Box(new Rect(12f, 12f, 340f, 144f), "Civilization Exchange - T05.2");
+            GUI.Label(new Rect(22f, 36f, 320f, 21f),
+                "Player HP: " + (alive ? playerHealth.CurrentHealth.ToString("0") : "0"));
+            GUI.Label(new Rect(22f, 57f, 320f, 21f), "Enemies remaining: " + enemies);
+            GUI.Label(new Rect(22f, 78f, 320f, 21f),
+                "Shots fired: " + shots + " | Mouse detected: " + mouseAvailable);
+            GUI.Label(new Rect(22f, 99f, 320f, 21f),
+                "Attack: left-click OR J key (click Game view first)");
+            GUI.Label(new Rect(22f, 120f, 320f, 21f),
+                "Last attack: " + (shooter != null ? shooter.LastShotInput : "NO SHOOTER"));
 
-            if (playerWasPresent && !alive)
-                GUI.Box(new Rect(Screen.width / 2f - 150f, 50f, 300f, 48f), "T05 TEST: DEFEAT");
-            else if (alive && remainingEnemies == 0)
-                GUI.Box(new Rect(Screen.width / 2f - 150f, 50f, 300f, 48f), "T05 TEST: VICTORY");
+            if (!alive)
+                GUI.Box(new Rect(Screen.width / 2f - 150f, 48f, 300f, 48f),
+                    "T05 TEST: DEFEAT");
+            else if (enemies == 0)
+                GUI.Box(new Rect(Screen.width / 2f - 150f, 48f, 300f, 48f),
+                    "T05 TEST: VICTORY");
         }
     }
 }
