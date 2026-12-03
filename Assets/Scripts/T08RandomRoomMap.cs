@@ -18,6 +18,9 @@ namespace CivilizationExchange
         public GameObject eventRoomPrefab;
         public GameObject bossRoomPrefab;
 
+        [Header("C01 runtime machine-room prototype (used only when art prefab is not assigned)")]
+        public bool useC01Prototype = true;
+
         [Header("Fallback module and door settings")]
         [Min(12f)] public float roomSize = 22f;
         [Min(0.5f)] public float doorTriggerRadius = 1.45f;
@@ -137,7 +140,10 @@ namespace CivilizationExchange
             GameObject module;
 
             if (prefab == null)
-                module = BuildFallback(kind);
+                module = useC01Prototype
+                    ? C01ServerRoomBuilder.Build(kind.ToString(),
+                        kind == RoomKind.Boss ? 30f : roomSize, root.transform)
+                    : BuildFallback(kind);
             else
             {
                 module = Instantiate(prefab, Vector3.zero, Quaternion.identity, root.transform);
