@@ -301,10 +301,14 @@ namespace CivilizationExchange
             {
                 if (IsBossRoom)
                     SpawnEnemy("T08 Boss", "BossSpawn", 120f, 1.5f, 20f, 1.7f, true);
-                else
+                int count = IsBossRoom ? 4 : Random.Range(4,7);
+                for(int i=0;i<count;i++)
                 {
-                    SpawnEnemy("T08 Enemy A", "EnemySpawnA", 30f, 2.2f, 10f, 1.2f, false);
-                    SpawnEnemy("T08 Enemy B", "EnemySpawnB", 30f, 2.0f, 10f, 1.3f, false);
+                    float x = IsBossRoom ? (i%2==0?-5f:5f) : (i%3-1)*3.2f;
+                    float z = IsBossRoom ? (i<2?0f:5f) : 1.5f+(i/3)*3f;
+                    string socket="B01Spawn"+i;
+                    Socket(currentRoom.transform,socket,new Vector3(x+Random.Range(-.3f,.3f),1f,z+Random.Range(-.3f,.3f)));
+                    SpawnEnemy("T08 Enemy "+(i+1),socket,30f,Random.Range(2f,2.25f),6f,Random.Range(1.3f,1.7f),false);
                 }
             }
             Debug.Log("[T08.2] Enter " + RoomProgressText);

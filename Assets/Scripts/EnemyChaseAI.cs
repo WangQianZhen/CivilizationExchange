@@ -47,7 +47,9 @@ namespace CivilizationExchange
 
         private void Update()
         {
-            if (target == null) return;
+            if (target == null || Time.deltaTime <= 0f) return;
+            var self = GetComponent<CombatHealth>();
+            if (self != null && self.CurrentHealth <= 0f) return;
 
             // A destroyed player object causes target to compare equal to null.
             Vector3 direction = target.position - transform.position;
@@ -67,7 +69,15 @@ namespace CivilizationExchange
                 float step = Mathf.Min(
                     moveSpeed * Time.deltaTime,
                     distance - stoppingDistance);
-                transform.position += direction.normalized * step;
+                Vector3 separation=Vector3.zero;
+                foreach(var other in FindObjectsByType<EnemyChaseAI>(FindObjectsSortMode.None))
+                {
+                    if(other==this || other.transform.parent!=transform.parent) continue;
+                    Vector3 away=transform.position-other.transform.position;away.y=0;
+                    float len=away.magnitude;
+                    if(len<1.4f && len>.001f)separation+=away.normalized*(1.4f-len);
+                }
+                transform.position+=(direction.normalized+separation).normalized*step;
             }
 
             if (distance <= attackRange && Time.time >= nextAttackAt)
@@ -76,6 +86,7 @@ namespace CivilizationExchange
                 if (targetHealth != null)
                 {
                     GetComponent<R04PawnMotion>()?.PlayAttack();
+                    B01EnergyFx.Sweep(transform.position, direction, attackRange, transform.localScale.x>1.2f?Color.red:new Color(1f,.5f,.2f));
                     targetHealth.TakeDamage(attackDamage);
                     Debug.Log(name + " attacked Player for " + attackDamage);
                 }
