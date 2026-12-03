@@ -44,6 +44,14 @@ namespace CivilizationExchange
         private bool choiceResolved;
         private bool doorsUnlocked;
         private bool transitionPending;
+        private S03TechPickup pickup;
+        public T07CollectibleManager Collection {get;set;}
+        public string PickupPrompt(Transform actor)=>pickup!=null&&pickup.Near(actor)?"E - PICK UP "+T07CollectibleManager.ItemNames[pickup.Item]:null;
+        public bool TryPickup(Transform actor)
+        {
+            if(pickup==null||Collection==null||!pickup.Near(actor))return false;
+            Collection.Collect(pickup.Item);pickup.gameObject.SetActive(false);Destroy(pickup.gameObject);pickup=null;return true;
+        }
 
         public bool IsBossRoom => currentKind == RoomKind.Boss;
         public bool IsTechRoom => currentKind == RoomKind.Tech;
@@ -322,6 +330,12 @@ namespace CivilizationExchange
                     SpawnEnemy("T08 Enemy "+(i+1),socket,30f,Random.Range(2f,2.25f),6f,Random.Range(1.3f,1.7f),false);
                 }
             }
+            pickup=null;
+            if(!IsBossRoom && Collection!=null && Random.value<.5f)
+            {
+                var point=Socket(currentRoom.transform,"CollectionSpawn",new Vector3(3.5f,1f,-3.5f));
+                pickup=S03TechPickup.Create(currentRoom.transform,point.position,Collection.ChooseSpawn());
+            }
             Debug.Log("[T08.2] Enter " + RoomProgressText);
         }
 
@@ -445,6 +459,7 @@ namespace CivilizationExchange
             if (root != null) Destroy(root);
             root = null;
             currentRoom = null;
+            pickup = null;
             builtRooms.Clear();
             remaining.Clear();
             if (originalFloor != null) originalFloor.SetActive(originalFloorActive);

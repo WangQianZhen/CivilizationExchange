@@ -65,6 +65,7 @@ namespace CivilizationExchange
             map = FindFirstObjectByType<T08RandomRoomMap>();
             if (map == null) map = gameObject.AddComponent<T08RandomRoomMap>();
             map.Initialize(playerTransform, originalPosition);
+            map.Collection=collectibles;
             stockMarket = gameObject.AddComponent<T09StockMarket>();
             presidentialFavor = gameObject.AddComponent<T10PresidentialFavor>();
             newsSystem = gameObject.AddComponent<T11NewsSystem>();
@@ -171,6 +172,7 @@ namespace CivilizationExchange
             if (!initialized) return;
             if (phase == Phase.RoomClear)
             {
+                if(C03Interact.Pressed() && map!=null && map.TryPickup(playerTransform))return;
                 if (map != null && map.TryWalkThroughDoor(playerTransform))
                 {
                     CombatProjectile.ClearAll();
@@ -187,6 +189,7 @@ namespace CivilizationExchange
                 return;
             }
 
+            if(!eventOpen && C03Interact.Pressed() && map!=null && map.TryPickup(playerTransform))return;
             if(map != null && map.HasRoomChoice && !eventOpen &&
                 map.NearTerminal(playerTransform) && C03Interact.Pressed())
             {
@@ -251,6 +254,11 @@ namespace CivilizationExchange
         {
             if (!initialized || phase == Phase.Office) return;
 
+            if((phase==Phase.Battle&&!eventOpen)||phase==Phase.RoomClear)
+            {
+                string prompt=map!=null?map.PickupPrompt(playerTransform):null;
+                if(prompt!=null)GUI.Box(new Rect(Screen.width*.5f-150,Screen.height-90,300,40),prompt);
+            }
             float width = Mathf.Min(420f, Screen.width - 24f);
             float x = (Screen.width - width) * 0.5f;
             float y = Mathf.Max(12f, (Screen.height - 520f) * 0.5f);
