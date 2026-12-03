@@ -61,18 +61,17 @@ namespace CivilizationExchange
             if (shooter.worldCamera == null)
                 shooter.worldCamera = Camera.main;
 
-            EnsureEnemy(
-                "T04 Training Dummy", new Vector3(4f, 1.05f, 4f),
-                30f, 2.2f, 10f, 1.2f, 1.4f, 1.7f, player.transform);
-
-            EnsureEnemy(
-                "T05 Boss", new Vector3(-5f, 1.5f, 5f),
-                120f, 1.5f, 20f, 1.7f, 2f, 2.3f, player.transform);
+            // T08 now owns enemy encounters. Disable any legacy T04
+            // dummy saved into the old scene to avoid ghost enemies.
+            GameObject legacyDummy = GameObject.Find("T04 Training Dummy");
+            if (legacyDummy != null) legacyDummy.SetActive(false);
+            GameObject legacyBoss = GameObject.Find("T05 Boss");
+            if (legacyBoss != null) legacyBoss.SetActive(false);
 
             initialized = true;
             gameFlow = gameObject.AddComponent<T06GameFlow>();
             gameFlow.Initialize(this, controller, shooter, playerHealth);
-            Debug.Log("[T05] Combat ready: mouse-left or J to shoot; two enemies available.");
+            Debug.Log("[T08] Combat loop ready with modular rooms.");
         }
 
         public void ResetBattle(Transform playerTarget)
