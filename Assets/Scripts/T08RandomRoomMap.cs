@@ -49,6 +49,17 @@ namespace CivilizationExchange
         public bool IsTechRoom => currentKind == RoomKind.Tech;
         public bool IsCombatRoom => currentKind == RoomKind.Combat || IsBossRoom;
         public bool HasRoomChoice => entered && !IsCombatRoom && !choiceResolved;
+        public bool NearTerminal(Transform actor)
+        {
+            if (!HasRoomChoice || currentRoom == null || actor == null) return false;
+            Transform point = Socket(currentRoom.transform,"TerminalInteractPoint",new Vector3(0,0,-1.3f));
+            Vector3 d=actor.position-point.position;d.y=0;
+            return d.sqrMagnitude<=6.25f;
+        }
+        public void CompleteTechChoice()
+        {
+            if(HasRoomChoice && IsTechRoom) choiceResolved=true;
+        }
         public bool IsCurrentRoomComplete =>
             entered && (IsCombatRoom ? RemainingEnemies == 0 : choiceResolved);
 

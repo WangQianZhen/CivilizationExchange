@@ -19,6 +19,7 @@ namespace CivilizationExchange
         private Vector3 originalPosition;
         private bool initialized;
         private bool victory;
+        private bool eventOpen;
         private T07CollectibleManager collectibles;
         private T08RandomRoomMap map;
         private T09StockMarket stockMarket;
@@ -87,6 +88,7 @@ namespace CivilizationExchange
         {
             if (collectibles != null) collectibles.ResetRunEffects();
             if (map != null) map.CloseMap();
+            eventOpen = false;
             phase = Phase.Office;
             Time.timeScale = 0f;
             SetGameplayEnabled(false);
@@ -141,6 +143,9 @@ namespace CivilizationExchange
         {
             if (phase != Phase.Battle || map == null || !map.HasRoomChoice) return;
             map.ResolveRoomChoice(index, playerHealth, shooter);
+            eventOpen = false;
+            Time.timeScale = 1f;
+            SetGameplayEnabled(true);
         }
 
         private void Update()
@@ -163,6 +168,15 @@ namespace CivilizationExchange
                 return;
             }
 
+            if(map != null && map.HasRoomChoice && !eventOpen &&
+                map.NearTerminal(playerTransform) && C03Interact.Pressed())
+            {
+                eventOpen=true;
+                SetGameplayEnabled(false);
+                Time.timeScale=0f;
+                return;
+            }
+            if(eventOpen) return;
             if (map != null && map.IsCurrentRoomComplete)
             {
                 if (map.IsBossRoom)
@@ -255,7 +269,9 @@ namespace CivilizationExchange
                 GUI.Label(new Rect(22f, 126f, 310f, 22f),
                     "WASD / Left-click or J");
 
-                if (map != null && map.HasRoomChoice)
+                if(map != null && map.HasRoomChoice && !eventOpen)
+                    GUI.Label(new Rect(x,y+80,width,35),map.NearTerminal(playerTransform)?"E - INTERACT":"Approach central terminal");
+                if (map != null && eventOpen)
                 {
                     GUI.Box(new Rect(x, y, width, 235f),
                         map.IsTechRoom ? "TECH REWARD ROOM" : "RANDOM EVENT ROOM");
