@@ -118,7 +118,7 @@ namespace CivilizationExchange
                 float p = Mathf.SmoothStep(0f,1f,defeatTime/.55f);
                 model.localPosition = basePosition;
                 model.localScale = baseScale;
-                model.rotation = facing * Quaternion.Euler(78f*p,0f,12f*p);
+                model.rotation = facing * Quaternion.Euler(88f*p,0f,20f*p);
                 return;
             }
 
@@ -138,18 +138,21 @@ namespace CivilizationExchange
                 if (clock > blinkAt + .14f) blinkAt = clock + 2.6f;
             }
             float wave = Mathf.Sin(clock * (player ? 12f : 15f));
-            float idle = Mathf.Sin(clock*3f)*.018f*(1f-moving);
-            float hop = Mathf.Abs(wave)*.12f*moving;
+            float idle = Mathf.Sin(clock*3f)*.045f*(1f-moving);
+            float hop = Mathf.Abs(wave)*.25f*moving;
             float recoil = Mathf.Sin(Mathf.PI * attack/.18f);
-            float shake = Mathf.Sin(hit*90f)*(hit/.22f)*.065f;
+            float shake = Mathf.Sin(hit*90f)*(hit/.22f)*.13f;
             float entry = 1f-spawn/.4f;
-            float stretch = spawn > 0f ? Mathf.Lerp(.45f,1f,entry) + Mathf.Sin(entry*Mathf.PI)*.13f : 1f;
-            model.localPosition = basePosition + Vector3.up*(hop + (spawn>0f ? .17f*Mathf.Sin(entry*Mathf.PI) : 0f));
-            model.localScale = Vector3.Scale(baseScale,new Vector3(1f-idle, (1f+idle)*stretch, 1f));
+            float stretch = spawn > 0f ? Mathf.Lerp(.30f,1f,entry) + Mathf.Sin(entry*Mathf.PI)*.40f : 1f;
+            model.localPosition = basePosition + Vector3.up*(hop + (spawn>0f ? .32f*Mathf.Sin(entry*Mathf.PI) : 0f));
+            float bounceStretch = wave * .085f * moving;
+            float squash = .12f * recoil;
+            model.localScale = Vector3.Scale(baseScale,new Vector3(1f-idle-bounceStretch+squash, (1f+idle+bounceStretch-squash)*stretch, 1f));
             // Recoil is a stylized paper pose, not a gameplay direction change.
-            model.rotation = facing * Quaternion.Euler((player ? -11f : 15f)*recoil,0f, wave*6f*moving+shake*90f);
+            model.rotation = facing * Quaternion.Euler((player ? -22f : 28f)*recoil,0f, wave*12f*moving+shake*90f);
             model.position += facing * Vector3.right * shake;
-            SetFlash(hit > .11f);
+            model.position += facing * Vector3.forward * ((player ? -.16f : .14f)*recoil);
+            SetFlash(hit > .08f);
             float blink = clock >= blinkAt && clock < blinkAt+.14f
                 ? Mathf.Max(.08f,Mathf.Abs((clock-blinkAt)/.07f-1f)) : 1f;
             SetBlink(blink);

@@ -17,7 +17,7 @@ namespace CivilizationExchange
         {
             elapsed += Time.unscaledDeltaTime;
             float p = Mathf.Clamp01(elapsed/.55f);
-            transform.rotation = initialRotation * Quaternion.Euler(82f*Mathf.SmoothStep(0,1,p),0,12f*p);
+            transform.rotation = initialRotation * Quaternion.Euler(92f*Mathf.SmoothStep(0,1,p),0,22f*p);
             transform.localScale = initialScale * Mathf.Lerp(1f,.05f,Mathf.Clamp01((p-.55f)/.45f));
             if (p >= 1f) Destroy(gameObject);
         }
