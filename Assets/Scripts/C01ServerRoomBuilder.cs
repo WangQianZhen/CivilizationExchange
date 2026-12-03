@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -60,7 +61,11 @@ namespace CivilizationExchange
             obj.transform.localScale = scale;
             obj.GetComponent<Renderer>().sharedMaterial = material;
             if (!solid)
-                Object.Destroy(obj.GetComponent<Collider>());
+            {
+                Collider collider = obj.GetComponent<Collider>();
+                if (Application.isPlaying) UnityEngine.Object.Destroy(collider);
+                else UnityEngine.Object.DestroyImmediate(collider);
+            }
             return obj;
         }
 
@@ -82,10 +87,11 @@ namespace CivilizationExchange
         }
 
         private static void CabinetUnit(Transform parent, string name,
-            Vector3 point, float angle, bool solid)
+            Vector3 point, float angle, bool solid, Vector3 sizeMultiplier)
         {
             Transform group = Group(parent, name, point);
             group.localRotation = Quaternion.Euler(0f, angle, 0f);
+            group.localScale = sizeMultiplier;
             Material dark = Mat("Cabinet", Cabinet);
             Material edge = Mat("Cabinet trim", Trim);
             Material led = Mat("LED cyan", Cyan, true);
@@ -101,6 +107,60 @@ namespace CivilizationExchange
                 Box(group, "LED " + i,
                     new Vector3(-0.39f, 0.42f + i * 0.3f, -0.491f),
                     new Vector3(0.07f, 0.045f, 0.025f), led, false);
+            }
+        }
+
+        /// <summary>
+        /// Place oversized racks in randomized side zones rather than using
+        /// four fixed coordinates. Open central lanes and door approaches
+        /// remain clear for the existing direct-chase AI.
+        /// </summary>
+        private static void AddAsymmetricRacks(Transform parent,
+            float roomSize, bool boss, int seed)
+        {
+            System.Random rng = new System.Random(seed);
+            float h = roomSize * 0.5f;
+            float xBand = h - 2.8f;
+            // Side bays have enough depth and keep the south entry / north
+            // door approaches empty. Each build receives a different seed.
+            float[] zSlots = boss
+                ? new[] { -h + 5.3f, -h + 9.0f, -1.0f, 3.0f, h - 4.2f }
+                : new[] { -h + 4.7f, -3.2f, 1.0f, h - 4.4f };
+            int count = boss ? 7 : 6;
+            List<Vector2> used = new List<Vector2>();
+            for (int i = 0; i < count; i++)
+            {
+                bool placed = false;
+                for (int attempt = 0; attempt < 20 && !placed; attempt++)
+                {
+                    int side = rng.Next(0, 2) == 0 ? -1 : 1;
+                    float zBase = zSlots[rng.Next(zSlots.Length)];
+                    float x = side * (xBand + (float)(rng.NextDouble() * 0.8 - 0.4));
+                    float z = zBase + (float)(rng.NextDouble() * 1.7 - 0.85);
+                    Vector2 p = new Vector2(x, z);
+                    bool safe = true;
+                    foreach (Vector2 other in used)
+                    {
+                        if ((other - p).sqrMagnitude < 9.0f)
+                        {
+                            safe = false;
+                            break;
+                        }
+                    }
+                    if (!safe) continue;
+                    used.Add(p);
+                    float angle = (float)(rng.NextDouble() * 35.0 - 17.5);
+                    Vector3 scale = new Vector3(
+                        1.35f + (float)rng.NextDouble() * 0.45f,
+                        1.16f + (float)rng.NextDouble() * 0.25f,
+                        1.18f + (float)rng.NextDouble() * 0.37f);
+                    CabinetUnit(parent, "Large Rack " + (i + 1),
+                        new Vector3(x, 0f, z), angle, false, scale);
+                    placed = true;
+                }
+                if (!placed)
+                    Debug.LogWarning("[C02] Unable to place rack " + (i + 1) +
+                        "; room intentionally preserves clear navigation.");
             }
         }
 
@@ -136,7 +196,8 @@ namespace CivilizationExchange
             source.shadows = LightShadows.None;
         }
 
-        public static GameObject Build(string roomKind, float size, Transform parent)
+        public static GameObject Build(string roomKind, float size, Transform parent,
+            int? layoutSeed = null)
         {
             bool boss = roomKind == "Boss";
             bool tech = roomKind == "Tech";
@@ -197,18 +258,13 @@ namespace CivilizationExchange
             Group(t, "EnemySpawnB", new Vector3(3.2f, 1f, 3.6f));
             Group(t, "BossSpawn", new Vector3(0f, 1.5f, 2.3f));
 
-            // Sparse cover: rack models do not block the current simple
-            // chasing AI. Collision-ready cover can be added after C06 tests.
-            CabinetUnit(t, "Rack West A", new Vector3(-h + 3.1f, 0f, 1.2f), -13f, false);
-            CabinetUnit(t, "Rack East B", new Vector3(h - 3.1f, 0f, 3.0f), 11f, false);
-            if (!boss)
+            // Larger, randomized server cabinets remain decorative (no
+            // collision) until a future obstacle-aware AI is implemented.
+            int seed = layoutSeed ?? UnityEngine.Random.Range(1, int.MaxValue);
+            AddAsymmetricRacks(t, size, boss, seed);
+            if (boss)
             {
-                CabinetUnit(t, "Rack West C", new Vector3(-h + 3.1f, 0f, -4.2f), 7f, false);
-                CabinetUnit(t, "Rack East D", new Vector3(h - 3.1f, 0f, -3.6f), -16f, false);
-            }
-            else
-            {
-                // North core is decorative, outside the central fight area.
+                // North core remains outside the central combat arena.
                 Box(t, "Monumental core frame",
                     new Vector3(0f, 2f, h - 2.0f),
                     new Vector3(6.4f, 4f, 1.1f), metal, false);

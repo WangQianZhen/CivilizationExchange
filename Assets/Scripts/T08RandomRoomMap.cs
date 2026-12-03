@@ -21,6 +21,9 @@ namespace CivilizationExchange
         [Header("C01 runtime machine-room prototype (used only when art prefab is not assigned)")]
         public bool useC01Prototype = true;
 
+        [Header("C02 authored combat room (generated via Tools menu)")]
+        public bool useC02CombatPrefab = true;
+
         [Header("Fallback module and door settings")]
         [Min(12f)] public float roomSize = 22f;
         [Min(0.5f)] public float doorTriggerRadius = 1.45f;
@@ -126,7 +129,10 @@ namespace CivilizationExchange
         {
             switch (kind)
             {
-                case RoomKind.Combat: return combatRoomPrefab;
+                case RoomKind.Combat:
+                    if (combatRoomPrefab != null) return combatRoomPrefab;
+                    return useC02CombatPrefab
+                        ? Resources.Load<GameObject>("C02Rooms/CombatRoom") : null;
                 case RoomKind.Tech: return techRoomPrefab;
                 case RoomKind.Event: return eventRoomPrefab;
                 default: return bossRoomPrefab;
