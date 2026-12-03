@@ -24,6 +24,7 @@ namespace CivilizationExchange
             for(int i=0;i<31;i++){float a=Mathf.Lerp(-75,75,i/30f)*Mathf.Deg2Rad;f.line.SetPosition(i,new Vector3(Mathf.Sin(a)*radius,0,Mathf.Cos(a)*radius));}
             f.line.widthCurve=new AnimationCurve(new Keyframe(0,.02f),new Keyframe(.5f,1),new Keyframe(1,.02f));
             f.remaining=f.duration=.25f;
+            T13Audio.Cue("Sweep");
         }
         public static void Pulse(Vector3 pos,float radius,Color color)
         {
@@ -31,6 +32,7 @@ namespace CivilizationExchange
             for(int i=0;i<41;i++){float a=i*Mathf.PI*2/40;f.line.SetPosition(i,new Vector3(Mathf.Cos(a)*radius,0,Mathf.Sin(a)*radius));}
             f.expanding=true;f.transform.localScale=Vector3.one*.55f;
             f.remaining=f.duration=.35f;
+            T13Audio.Cue("Pulse");
         }
         public static GameObject Chip(Transform parent)
         {

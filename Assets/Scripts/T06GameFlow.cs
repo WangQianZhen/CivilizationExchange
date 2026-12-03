@@ -74,6 +74,7 @@ namespace CivilizationExchange
             stockMarket = gameObject.AddComponent<T09StockMarket>();
             presidentialFavor = gameObject.AddComponent<T10PresidentialFavor>();
             newsSystem = gameObject.AddComponent<T11NewsSystem>();
+            gameObject.AddComponent<T13Audio>();
             save=gameObject.AddComponent<T12LocalSave>();
             save.Initialize(this,stockMarket,presidentialFavor,newsSystem,collectibles);
 
@@ -104,6 +105,7 @@ namespace CivilizationExchange
             if (skills != null) skills.ResetRun();
             CombatProjectile.ClearAll();
             phase = Phase.Office;
+            T13Audio.Music(false);
             Time.timeScale = 0f;
             SetGameplayEnabled(false);
             if (officeUI != null && newsSystem != null && newsSystem.HasUnreadNews)
@@ -122,6 +124,7 @@ namespace CivilizationExchange
             playerHealth.ResetToMaximum();
             if(map!=null)map.CreateNewRun();
             EnterMapRoom();
+            T13Audio.Music(true);
         }
 
         private void OpenSkills(bool combat)
@@ -140,6 +143,7 @@ namespace CivilizationExchange
             if(id>=0 && System.Array.IndexOf(offers,id)<0)return;
             if(id<0 && offers.Length!=0)return;
             if(id>=0)skills.Choose(id);
+            T13Audio.Cue("Select");
             offers=null;
             if(!combatReward)map.CompleteTechChoice();
             combatReward=false;
@@ -179,7 +183,7 @@ namespace CivilizationExchange
             if (!initialized) return;
             if (phase == Phase.RoomClear)
             {
-                if(C03Interact.Pressed() && map!=null && map.TryPickup(playerTransform)){SaveProgress();return;}
+                if(C03Interact.Pressed() && map!=null && map.TryPickup(playerTransform)){T13Audio.Cue("Pickup");SaveProgress();return;}
                 if (map != null && map.TryWalkThroughDoor(playerTransform))
                 {
                     CombatProjectile.ClearAll();
@@ -196,7 +200,7 @@ namespace CivilizationExchange
                 return;
             }
 
-            if(!eventOpen && C03Interact.Pressed() && map!=null && map.TryPickup(playerTransform)){SaveProgress();return;}
+            if(!eventOpen && C03Interact.Pressed() && map!=null && map.TryPickup(playerTransform)){T13Audio.Cue("Pickup");SaveProgress();return;}
             if(map != null && map.HasRoomChoice && !eventOpen &&
                 map.NearTerminal(playerTransform) && C03Interact.Pressed())
             {
@@ -224,6 +228,8 @@ namespace CivilizationExchange
         {
             CombatProjectile.ClearAll();
             phase = Phase.Result;
+            T13Audio.StopMusic();
+            T13Audio.Cue(succeeded?"Success":"Failed");
             victory = succeeded;
             completedRuns++;
             if (victory) victories++;

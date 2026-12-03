@@ -103,6 +103,7 @@ namespace CivilizationExchange
             projectile.Initialize(direction, transform, attackDamage);
 
             }
+            T13Audio.Cue("Shot");
             if(skills!=null)skills.OnVolley();
             GetComponent<R04PawnMotion>()?.PlayAttack();
             ShotsFired++;
