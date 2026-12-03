@@ -4,8 +4,8 @@ using UnityEngine.InputSystem;
 namespace CivilizationExchange
 {
     /// <summary>
-    /// T05.1: Fire projectiles toward the object under the pointer when possible,
-    /// falling back to a horizontal aiming plane. Uses Unity Input System.
+    /// T05.2: Mouse-left and J-key attack with visible shot diagnostic.
+    /// Projectiles fire even when the mouse ray misses the arena.
     /// </summary>
     public sealed class PlayerShooter : MonoBehaviour
     {
@@ -15,56 +15,77 @@ namespace CivilizationExchange
         [Min(0.1f)] public float spawnHeight = 0.45f;
         public Camera worldCamera;
 
+        public int ShotsFired { get; private set; }
+        public string LastShotInput { get; private set; } = "None";
+
         private float nextAttackTime;
 
         private void Update()
         {
-            if (Mouse.current == null || !Mouse.current.leftButton.isPressed)
-                return;
+            bool mouseAttack = Mouse.current != null && Mouse.current.leftButton.isPressed;
+            bool keyboardAttack = Keyboard.current != null && Keyboard.current.jKey.isPressed;
+
+            if (!mouseAttack && !keyboardAttack) return;
             if (Time.time < nextAttackTime) return;
 
             if (worldCamera == null) worldCamera = Camera.main;
-            if (worldCamera == null) return;
 
-            Ray ray = worldCamera.ScreenPointToRay(Mouse.current.position.ReadValue());
-            Vector3 targetPoint;
+            Vector3 direction = transform.forward;
+            direction.y = 0f;
+            if (direction.sqrMagnitude < 0.001f) direction = Vector3.forward;
 
-            // Prefer the enemy actually under the cursor.
-            RaycastHit[] hits = Physics.RaycastAll(
-                ray, 200f, ~0, QueryTriggerInteraction.Ignore);
-            System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
-
-            CombatHealth aimedEnemy = null;
-            foreach (RaycastHit hit in hits)
+            if (mouseAttack && worldCamera != null)
             {
-                CombatHealth health =
-                    hit.collider.GetComponentInParent<CombatHealth>();
-                if (health != null && health.gameObject != gameObject)
+                Ray ray = worldCamera.ScreenPointToRay(Mouse.current.position.ReadValue());
+                RaycastHit[] hits = Physics.RaycastAll(
+                    ray, 200f, ~0, QueryTriggerInteraction.Ignore);
+                System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+
+                CombatHealth aimedEnemy = null;
+                foreach (RaycastHit hit in hits)
                 {
-                    aimedEnemy = health;
-                    break;
+                    if (hit.collider == null) continue;
+                    CombatHealth health = hit.collider.GetComponentInParent<CombatHealth>();
+                    if (health != null && health.transform != transform &&
+                        !health.transform.IsChildOf(transform))
+                    {
+                        aimedEnemy = health;
+                        break;
+                    }
+                }
+
+                Vector3 aimPoint;
+                bool hasAimPoint = false;
+                if (aimedEnemy != null)
+                {
+                    aimPoint = aimedEnemy.transform.position;
+                    hasAimPoint = true;
+                }
+                else
+                {
+                    Plane plane = new Plane(Vector3.up, transform.position);
+                    if (plane.Raycast(ray, out float distance) && distance > 0f)
+                    {
+                        aimPoint = ray.GetPoint(distance);
+                        hasAimPoint = true;
+                    }
+                    else aimPoint = Vector3.zero;
+                }
+
+                if (hasAimPoint)
+                {
+                    Vector3 mouseDirection = aimPoint - transform.position;
+                    mouseDirection.y = 0f;
+                    if (mouseDirection.sqrMagnitude > 0.001f)
+                        direction = mouseDirection;
                 }
             }
 
-            if (aimedEnemy != null)
-            {
-                targetPoint = aimedEnemy.transform.position;
-            }
-            else
-            {
-                Plane aimPlane = new Plane(Vector3.up, transform.position);
-                if (!aimPlane.Raycast(ray, out float hitDistance)) return;
-                targetPoint = ray.GetPoint(hitDistance);
-            }
-
-            Vector3 direction = targetPoint - transform.position;
-            direction.y = 0f;
-            if (direction.sqrMagnitude <= 0.001f) return;
             direction.Normalize();
-
             nextAttackTime = Time.time + attackCooldown;
+
             GameObject shot = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            shot.name = "T04 Projectile";
+            shot.name = "T05 Projectile";
             shot.transform.localScale = Vector3.one * 0.28f;
             shot.transform.position = transform.position +
                 Vector3.up * spawnHeight + direction * spawnForwardOffset;
@@ -74,6 +95,11 @@ namespace CivilizationExchange
 
             CombatProjectile projectile = shot.AddComponent<CombatProjectile>();
             projectile.Initialize(direction, transform, attackDamage);
+
+            ShotsFired++;
+            LastShotInput = mouseAttack ? "Mouse Left" : "Keyboard J";
+            if (ShotsFired <= 3)
+                Debug.Log("[T05] Shot fired #" + ShotsFired + " (" + LastShotInput + ")");
         }
     }
 }
