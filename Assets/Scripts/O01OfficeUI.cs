@@ -12,12 +12,12 @@ namespace CivilizationExchange
     /// </summary>
     public sealed class O01OfficeUI : MonoBehaviour
     {
-        private static readonly Color Background = new Color(0.075f, 0.095f, 0.13f, 1f);
-        private static readonly Color Sidebar = new Color(0.115f, 0.14f, 0.19f, 1f);
-        private static readonly Color Surface = new Color(0.16f, 0.20f, 0.26f, 1f);
+        private static readonly Color Background = new Color(.055f,.085f,.115f,1f);
+        private static readonly Color Sidebar = new Color(.09f,.14f,.18f,1f);
+        private static readonly Color Surface = new Color(.13f,.19f,.23f,1f);
         private static readonly Color TextColor = new Color(0.94f, 0.95f, 0.97f, 1f);
         private static readonly Color Secondary = new Color(0.72f, 0.78f, 0.82f, 1f);
-        private static readonly Color Accent = new Color(0.30f, 0.59f, 0.55f, 1f);
+        private static readonly Color Accent = new Color(.24f,.55f,.53f,1f);
 
         private readonly string[] tabNames =
             { "OVERVIEW", "STOCK MARKET", "NEWS INTELLIGENCE", "TECH COLLECTION", "MISSIONS" };
@@ -206,6 +206,7 @@ namespace CivilizationExchange
             GameObject card = Panel("ContentCard", page.transform,
                 new Vector2(0, 0), new Vector2(1, 1),
                 new Vector2(28, 65), new Vector2(-28, -115), Surface);
+            Panel("AccentRule",card.transform,new Vector2(0,1),new Vector2(1,1),new Vector2(24,-72),new Vector2(-24,-69),Accent);
             Label("CardHeading", card.transform, title, 23, TextColor,
                 new Vector2(0, 1), new Vector2(1, 1),
                 new Vector2(24, -66), new Vector2(-24, -20));

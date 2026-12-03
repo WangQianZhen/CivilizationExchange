@@ -7,6 +7,7 @@ namespace CivilizationExchange
         private LineRenderer line;
         private float remaining, duration;
         private Color tint;
+        private bool expanding;
         private static B01EnergyFx Create(Vector3 pos,Color color,int count,float width)
         {
             var g=new GameObject("Energy visual");g.transform.position=pos;
@@ -28,6 +29,7 @@ namespace CivilizationExchange
         {
             var f=Create(pos,color,41,.15f);
             for(int i=0;i<41;i++){float a=i*Mathf.PI*2/40;f.line.SetPosition(i,new Vector3(Mathf.Cos(a)*radius,0,Mathf.Sin(a)*radius));}
+            f.expanding=true;f.transform.localScale=Vector3.one*.55f;
             f.remaining=f.duration=.35f;
         }
         public static GameObject Chip(Transform parent)
@@ -37,7 +39,7 @@ namespace CivilizationExchange
             for(int i=0;i<5;i++){float a=i*Mathf.PI/2;f.line.SetPosition(i,new Vector3(Mathf.Cos(a)*.25f,0,Mathf.Sin(a)*.25f));}
             return f.gameObject;
         }
-        private void Update(){if(duration<=0)return;remaining-=Time.unscaledDeltaTime;if(remaining<=0){Destroy(gameObject);return;}Color c=tint;c.a*=remaining/duration;line.startColor=line.endColor=c;}
+        private void Update(){if(duration<=0)return;remaining-=Time.unscaledDeltaTime;if(remaining<=0){Destroy(gameObject);return;}if(expanding)transform.localScale=Vector3.one*Mathf.Lerp(.55f,1f,1f-remaining/duration);Color c=tint;c.a*=remaining/duration;line.startColor=line.endColor=c;}
         private void OnDestroy(){if(material!=null)Destroy(material);}
     }
 }

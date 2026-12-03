@@ -258,7 +258,16 @@ namespace CivilizationExchange
             else if(stockMarket.Sell(quantity))SaveProgress();
         }
 
+        private GUISkin battleSkin;
         private void OnGUI()
+        {
+            if(!initialized || phase==Phase.Office)return;
+            GUISkin previous=GUI.skin;
+            if(battleSkin==null)battleSkin=T13BattleStyle.Make(previous);
+            GUI.skin=battleSkin;
+            try { DrawBattleUI(); } finally { GUI.skin=previous; }
+        }
+        private void DrawBattleUI()
         {
             if (!initialized || phase == Phase.Office) return;
 
@@ -267,7 +276,7 @@ namespace CivilizationExchange
                 string prompt=map!=null?map.PickupPrompt(playerTransform):null;
                 if(prompt!=null)GUI.Box(new Rect(Screen.width*.5f-150,Screen.height-90,300,40),prompt);
             }
-            float width = Mathf.Min(420f, Screen.width - 24f);
+            float width = Mathf.Min(640f, Screen.width - 24f);
             float x = (Screen.width - width) * 0.5f;
             float y = Mathf.Max(12f, (Screen.height - 520f) * 0.5f);
 
@@ -293,6 +302,7 @@ namespace CivilizationExchange
                 GUI.Label(new Rect(22f, 60f, 310f, 22f),
                     "Player HP: " + (playerHealth != null ?
                         playerHealth.CurrentHealth.ToString("0") : "0"));
+                T13BattleStyle.Bar(new Rect(190,65,140,12),playerHealth!=null?playerHealth.CurrentHealth/playerHealth.maxHealth:0);
                 GUI.Label(new Rect(22f, 82f, 310f, 22f), "Enemies left: " + count);
                 GUI.Label(new Rect(22f, 104f, 310f, 22f),
                     "Skills: " + skills.Summary);
@@ -331,6 +341,7 @@ namespace CivilizationExchange
             {
                 GUI.Box(new Rect(x, y, width, 394f),
                     victory ? "MISSION SUCCESS" : "MISSION FAILED");
+                T13BattleStyle.Stripe(new Rect(x+12,y+25,width-24,3),victory?new Color(.3f,.8f,.65f):new Color(.9f,.35f,.3f));
                 GUI.Label(new Rect(x + 20f, y + 40f, width - 40f, 26f),
                     victory ? "Enemies cleared. Report to the President."
                             : "Mission failed. The President is displeased.");
@@ -369,6 +380,7 @@ namespace CivilizationExchange
         {
             // Avoid leaving the editor or a different scene paused.
             Time.timeScale = 1f;
+            if(battleSkin!=null)Destroy(battleSkin);
         }
     }
 }
