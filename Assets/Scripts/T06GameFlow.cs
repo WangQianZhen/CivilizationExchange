@@ -31,6 +31,7 @@ namespace CivilizationExchange
         private T09StockMarket stockMarket;
         private T10PresidentialFavor presidentialFavor;
         private O01OfficeUI officeUI;
+        private OF3DOffice office3D;
         private T11NewsSystem newsSystem;
         private T12SaveService save;
         public string SaveStatus=>save!=null?save.Status:"Save unavailable";
@@ -86,6 +87,7 @@ namespace CivilizationExchange
             officeUI = gameObject.AddComponent<O01OfficeUI>();
             officeUI.Initialize(this, stockMarket, presidentialFavor,
                 collectibles, newsSystem);
+            office3D=gameObject.AddComponent<OF3DOffice>();office3D.Initialize(this,controller,officeUI,collectibles);
             EnterOffice();
         }
 
@@ -112,19 +114,19 @@ namespace CivilizationExchange
             T13Audio.Music(false);
             Time.timeScale = 0f;
             SetGameplayEnabled(false);
-            if (officeUI != null && newsSystem != null && newsSystem.HasUnreadNews)
-                officeUI.OpenNewsOnReturn();
+            if(office3D!=null)office3D.Enter();
         }
 
         private void BeginMission()
         {
             if (setup == null || playerHealth == null || playerTransform == null) return;
 
+            if(office3D!=null)office3D.Leave();
             if (collectibles != null) collectibles.ResetRunEffects();
             skills.ResetRun();
             offers=null; eventOpen=false; combatReward=false;
             Time.timeScale=1f;
-            playerTransform.position=originalPosition;
+            var cc=playerTransform.GetComponent<CharacterController>();if(cc!=null)cc.enabled=false;playerTransform.position=originalPosition;if(cc!=null)cc.enabled=true;
             playerHealth.ResetToMaximum();
             if(map!=null)map.CreateNewRun();
             EnterMapRoom();

@@ -24,6 +24,9 @@ namespace CivilizationExchange
         private InputField quantity;
         private CEMarketChart chart;
         private int selectedTab, selectedItem;
+        public bool PanelOpen {get;private set;}
+        public void OpenOfficePanel(int index){PanelOpen=true;canvas.gameObject.SetActive(true);ShowPage(index);}
+        public void CloseOfficePanel(){PanelOpen=false;if(canvas!=null)canvas.gameObject.SetActive(false);if(portrait!=null)portrait.SetVisible(false);}
         private bool confirmReset;
         private float nextRefresh;
         private CanvasGroup transition;
@@ -53,7 +56,7 @@ namespace CivilizationExchange
             Bind("ResetSave",()=>{if(!confirmReset){confirmReset=true;RefreshData();return;}confirmReset=false;flow.ResetProgress();RefreshData();});
             Bind("GoMission",()=>ShowPage(4));Bind("StartMission",()=>flow.StartMissionFromOffice());
             portrait=gameObject.AddComponent<R06PresidentPortrait>();portrait.Initialize(Get<RawImage>("PresidentView"));
-            ShowPage(0);
+            ShowPage(0);CloseOfficePanel();
         }
         private void Index(){nodes.Clear();foreach(var t in layout.GetComponentsInChildren<Transform>(true))if(!nodes.ContainsKey(t.name))nodes.Add(t.name,t);}
         private T Get<T>(string n) where T:Component=>nodes.TryGetValue(n,out var t)?t.GetComponent<T>():null;
@@ -126,7 +129,7 @@ namespace CivilizationExchange
         }
         private void Update()
         {
-            if(canvas==null||flow==null)return;bool show=flow.IsOffice;
+            if(canvas==null||flow==null)return;bool show=flow.IsOffice&&PanelOpen;
             if(canvas.gameObject.activeSelf!=show){canvas.gameObject.SetActive(show);if(show)ShowPage(selectedTab);}
             if(portrait!=null)portrait.SetVisible(show&&selectedTab==0);
             if(!show)return;
