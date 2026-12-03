@@ -33,6 +33,8 @@ namespace CivilizationExchange
         private Canvas canvas;
         private Font font;
         private Text overviewText;
+        private Text presidentState;
+        private R06PresidentPortrait portrait;
         private Text marketText;
         private Text feedbackText;
         private Text collectionText;
@@ -213,7 +215,13 @@ namespace CivilizationExchange
             GameObject card = ContentCard(pages[0], "OFFICE STATUS");
             overviewText = Label("OverviewData", card.transform, "", 24, TextColor,
                 Vector2.zero, Vector2.one,
-                new Vector2(28, 25), new Vector2(-28, -90));
+                new Vector2(28, 25), new Vector2(-360, -90));
+            var panel=Panel("PresidentPortrait",card.transform,new Vector2(1,0),new Vector2(1,1),new Vector2(-330,55),new Vector2(-24,-86),Sidebar);
+            var imageGo=new GameObject("President view",typeof(RectTransform),typeof(RawImage));
+            imageGo.transform.SetParent(panel.transform,false);
+            var rt=imageGo.GetComponent<RectTransform>();rt.anchorMin=new Vector2(0,.18f);rt.anchorMax=Vector2.one;rt.offsetMin=new Vector2(12,8);rt.offsetMax=new Vector2(-12,-8);
+            portrait=gameObject.AddComponent<R06PresidentPortrait>();portrait.Initialize(imageGo.GetComponent<RawImage>());
+            presidentState=Label("PresidentState",panel.transform,"",20,TextColor,Vector2.zero,new Vector2(1,.18f),Vector2.zero,Vector2.zero,TextAnchor.MiddleCenter);
             MakeButton("GoMission", pages[0].transform, "VIEW MISSION",
                 new Vector2(1, 0), new Vector2(1, 0),
                 new Vector2(-265, 7), new Vector2(-28, 57),
@@ -344,6 +352,7 @@ namespace CivilizationExchange
         private void RefreshData()
         {
             if (market == null || favor == null || collectibles == null) return;
+            if(presidentState!=null)presidentState.text="PRESIDENT / "+(favor.Favor>=75?"PLEASED":favor.Favor<=24?"DISPLEASED":"NEUTRAL");
             overviewText.text =
                 "VIRTUAL ASSETS: $" + market.NetWorthText + "\n\n" +
                 "PRESIDENT FAVOR: " + favor.Favor + "/100  -  " + favor.CurrentStatus +
@@ -406,6 +415,7 @@ namespace CivilizationExchange
                 canvas.gameObject.SetActive(show);
                 if (show) ShowPage(selectedTab);
             }
+            if(portrait!=null)portrait.SetVisible(show && selectedTab==0);
             if (show) RefreshData();
         }
 
