@@ -70,7 +70,13 @@ namespace CivilizationExchange
             GameObject instance = Instantiate(prefab, actor.transform, false);
             instance.name = "R03 " + prefabName;
             instance.transform.localPosition = new Vector3(0f, foot, 0f);
-            instance.transform.localScale = Vector3.one * (height / 1.86f);
+            // BossPawn already contains a 1.7x inner VisualRoot.
+            // Existing actor scale is 1.5x, so compensate once to reach
+            // 1.7x normal pawn height, without resizing the collider.
+            bool boss = prefabName == "BossPawn";
+            float visualScale = height / 1.86f;
+            if (boss) visualScale /= 1.5f;
+            instance.transform.localScale = Vector3.one * visualScale;
             instance.SetActive(true);
             foreach (Collider child in instance.GetComponentsInChildren<Collider>(true))
                 child.enabled = false;
@@ -97,24 +103,24 @@ namespace CivilizationExchange
             visual.model = instance.transform;
             visual.viewCamera = Camera.main;
             visual.motion = actor.AddComponent<R04PawnMotion>();
-            visual.motion.Initialize(instance.transform, prefabName == "PlayerPawn");
+            visual.motion.Initialize(instance.transform, prefabName == "PlayerPawn", boss);
             visual.LateUpdate();
             // A small ground ring makes white enemies readable even under
             // a dark camera angle or if their paper silhouette is occluded.
-            if (prefabName == "EnemyPawn") visual.AddEnemyMarker(foot);
+            if (prefabName == "EnemyPawn" || boss) visual.AddEnemyMarker(foot, boss);
             Debug.Log("[R03] Attached " + prefabName + " to " + actor.name);
         }
 
-        private void AddEnemyMarker(float foot)
+        private void AddEnemyMarker(float foot, bool boss)
         {
-            var marker = new GameObject("Enemy visibility ring");
+            var marker = new GameObject(boss ? "Boss visibility ring" : "Enemy visibility ring");
             marker.transform.SetParent(transform, false);
             marker.transform.localPosition = new Vector3(0f, foot + .06f, 0f);
             var ring = marker.AddComponent<LineRenderer>();
             ring.useWorldSpace = false;
             ring.loop = true;
             ring.positionCount = 32;
-            ring.startWidth = ring.endWidth = .055f;
+            ring.startWidth = ring.endWidth = boss ? .085f : .055f;
             Shader shader = Shader.Find("Sprites/Default");
             if (shader != null)
             {
@@ -122,11 +128,12 @@ namespace CivilizationExchange
                 ring.sharedMaterial = mat;
                 markerMaterial = mat;
             }
-            ring.startColor = ring.endColor = new Color(1f, .55f, .3f);
+            ring.startColor = ring.endColor = boss ? new Color(1f, .16f, .12f) : new Color(1f, .55f, .3f);
+            float radius = boss ? .9f : .72f;
             for (int i = 0; i < 32; i++)
             {
                 float a = i * Mathf.PI * 2f / 32;
-                ring.SetPosition(i, new Vector3(Mathf.Cos(a)*.72f,0f,Mathf.Sin(a)*.72f));
+                ring.SetPosition(i, new Vector3(Mathf.Cos(a)*radius,0f,Mathf.Sin(a)*radius));
             }
         }
 

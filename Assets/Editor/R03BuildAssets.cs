@@ -15,7 +15,7 @@ namespace CivilizationExchange.EditorTools
                 AssetDatabase.CreateFolder("Assets", "Resources");
             if (!AssetDatabase.IsValidFolder(root))
                 AssetDatabase.CreateFolder("Assets/Resources", "R03Pawns");
-            foreach (string name in new[]{"PlayerPawn","EnemyPawn"})
+            foreach (string name in new[]{"PlayerPawn","EnemyPawn","BossPawn"})
             {
                 string target = root + "/" + name + ".prefab";
                 if (AssetDatabase.LoadAssetAtPath<GameObject>(target) != null) continue;
@@ -34,7 +34,7 @@ namespace CivilizationExchange.EditorTools
             }
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
-            Debug.Log("[R03] Build preparation finished. Check Resources/R03Pawns for both prefabs.");
+            Debug.Log("[R03] Build preparation finished. Check Resources/R03Pawns for all three prefabs.");
         }
     }
 }

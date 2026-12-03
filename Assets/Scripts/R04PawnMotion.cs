@@ -7,7 +7,10 @@ namespace CivilizationExchange
     public sealed class R04PawnMotion : MonoBehaviour
     {
         private Transform model;
-        private bool player, defeated;
+        private bool player, boss, defeated;
+        private float AttackDuration => boss ? .38f : .18f;
+        private float HitDuration => boss ? .32f : .22f;
+        private float SpawnDuration => boss ? .8f : .4f;
         private Vector3 basePosition, baseScale, previous;
         private float clock, attack, hit, spawn, defeatTime, moving;
         private float blinkAt = 2.5f;
@@ -17,10 +20,11 @@ namespace CivilizationExchange
         private MaterialPropertyBlock block;
         private bool flashing;
 
-        public void Initialize(Transform visual, bool isPlayer)
+        public void Initialize(Transform visual, bool isPlayer, bool isBoss = false)
         {
             model = visual;
             player = isPlayer;
+            boss = isBoss;
             basePosition = model.localPosition;
             baseScale = model.localScale;
             previous = transform.position;
@@ -35,9 +39,9 @@ namespace CivilizationExchange
             if (!player) PlaySpawn();
         }
 
-        public void PlayAttack() { if (!defeated) attack = .18f; }
-        public void PlayHit() { if (!defeated) hit = .22f; }
-        public void PlaySpawn() { if (!defeated) spawn = .4f; }
+        public void PlayAttack() { if (!defeated) attack = AttackDuration; }
+        public void PlayHit() { if (!defeated) hit = HitDuration; }
+        public void PlaySpawn() { if (!defeated) spawn = SpawnDuration; }
 
         public void ResetPose()
         {
@@ -65,7 +69,7 @@ namespace CivilizationExchange
                 // immediately destroyed gameplay actor. Room cleanup still owns it.
                 Transform detached = model;
                 detached.SetParent(transform.parent, true);
-                detached.gameObject.AddComponent<R04PaperDefeat>().Begin();
+                detached.gameObject.AddComponent<R04PaperDefeat>().Begin(boss);
                 model = null;
             }
         }
@@ -137,21 +141,29 @@ namespace CivilizationExchange
                 spawn = Mathf.Max(0, spawn-dt);
                 if (clock > blinkAt + .14f) blinkAt = clock + 2.6f;
             }
-            float wave = Mathf.Sin(clock * (player ? 12f : 15f));
-            float idle = Mathf.Sin(clock*3f)*.045f*(1f-moving);
-            float hop = Mathf.Abs(wave)*.25f*moving;
-            float recoil = Mathf.Sin(Mathf.PI * attack/.18f);
-            float shake = Mathf.Sin(hit*90f)*(hit/.22f)*.13f;
-            float entry = 1f-spawn/.4f;
+            float wave = Mathf.Sin(clock * (boss ? 7f : player ? 12f : 15f));
+            float idle = Mathf.Sin(clock*(boss ? 1.8f : 3f))*(boss ? .075f : .045f)*(1f-moving);
+            float hop = Mathf.Abs(wave)*(boss ? .18f : .25f)*moving;
+            float recoil = Mathf.Sin(Mathf.PI * attack/AttackDuration);
+            float shake = Mathf.Sin(hit*(boss ? 65f : 90f))*(hit/HitDuration)*(boss ? .22f : .13f);
+            float entry = 1f-spawn/SpawnDuration;
             float stretch = spawn > 0f ? Mathf.Lerp(.30f,1f,entry) + Mathf.Sin(entry*Mathf.PI)*.40f : 1f;
             model.localPosition = basePosition + Vector3.up*(hop + (spawn>0f ? .32f*Mathf.Sin(entry*Mathf.PI) : 0f));
-            float bounceStretch = wave * .085f * moving;
-            float squash = .12f * recoil;
+            if (boss && spawn > 0f)
+            {
+                // Visual-only drop, then brief squash and recovery.
+                float drop = Mathf.Clamp01(entry / .65f);
+                float landing = Mathf.Clamp01((entry-.65f)/.35f);
+                model.localPosition = basePosition + Vector3.up * (1.1f*(1f-drop*drop));
+                stretch = entry < .65f ? 1f : 1f-.25f*Mathf.Sin(landing*Mathf.PI);
+            }
+            float bounceStretch = wave * (boss ? .045f : .085f) * moving;
+            float squash = (boss ? .17f : .12f) * recoil;
             model.localScale = Vector3.Scale(baseScale,new Vector3(1f-idle-bounceStretch+squash, (1f+idle+bounceStretch-squash)*stretch, 1f));
             // Recoil is a stylized paper pose, not a gameplay direction change.
-            model.rotation = facing * Quaternion.Euler((player ? -22f : 28f)*recoil,0f, wave*12f*moving+shake*90f);
+            model.rotation = facing * Quaternion.Euler((boss ? 38f : player ? -22f : 28f)*recoil,0f, wave*(boss ? 8f : 12f)*moving+shake*90f);
             model.position += facing * Vector3.right * shake;
-            model.position += facing * Vector3.forward * ((player ? -.16f : .14f)*recoil);
+            model.position += facing * Vector3.forward * ((boss ? .20f : player ? -.16f : .14f)*recoil);
             SetFlash(hit > .08f);
             float blink = clock >= blinkAt && clock < blinkAt+.14f
                 ? Mathf.Max(.08f,Mathf.Abs((clock-blinkAt)/.07f-1f)) : 1f;
