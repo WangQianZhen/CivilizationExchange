@@ -23,6 +23,7 @@ namespace CivilizationExchange
 
         [Header("C02 authored combat room (generated via Tools menu)")]
         public bool useC02CombatPrefab = true;
+        public bool useC05RoomPrefabs = true;
 
         [Header("Fallback module and door settings")]
         [Min(12f)] public float roomSize = 22f;
@@ -146,16 +147,14 @@ namespace CivilizationExchange
 
         private GameObject RoomPrefab(RoomKind kind)
         {
-            switch (kind)
+            GameObject assigned = kind==RoomKind.Combat?combatRoomPrefab:kind==RoomKind.Tech?techRoomPrefab:kind==RoomKind.Event?eventRoomPrefab:bossRoomPrefab;
+            if(assigned!=null)return assigned;
+            if(useC05RoomPrefabs)
             {
-                case RoomKind.Combat:
-                    if (combatRoomPrefab != null) return combatRoomPrefab;
-                    return useC02CombatPrefab
-                        ? Resources.Load<GameObject>("C02Rooms/CombatRoom") : null;
-                case RoomKind.Tech: return techRoomPrefab;
-                case RoomKind.Event: return eventRoomPrefab;
-                default: return bossRoomPrefab;
+                var formal=Resources.Load<GameObject>("C05Rooms/"+kind+"Room");
+                if(formal!=null)return formal;
             }
+            return kind==RoomKind.Combat&&useC02CombatPrefab?Resources.Load<GameObject>("C02Rooms/CombatRoom"):null;
         }
 
         private GameObject InstantiateRoom(RoomKind kind, Vector3 center,

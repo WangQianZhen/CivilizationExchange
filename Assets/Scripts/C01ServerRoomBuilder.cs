@@ -271,11 +271,33 @@ namespace CivilizationExchange
                 Box(t, "Central computation core",
                     new Vector3(0f, 2.25f, h - 2.65f),
                     new Vector3(3.1f, 3f, 0.22f),
-                    Mat("Purple core", Violet, true), false);
+                    Mat("Red computation core", Red, true), false);
+                for(int i=0;i<5;i++)
+                {
+                    float x=-2.4f+i*1.2f;
+                    Box(t,"Core luminous rail "+i,new Vector3(x,2.1f,h-2.84f),new Vector3(.12f,3.2f,.08f),Mat("Core cyan rail",Cyan,true),false);
+                    Box(t,"Core foundation "+i,new Vector3(x,.32f,h-3.1f),new Vector3(.85f,.64f,1.3f),trim,false);
+                }
+                Light(t,"Core red light",new Vector3(0,3,h-4),Red,2f,9f);
             }
-            if (tech || eventRoom) Terminal(t, eventRoom);
+            if (tech || eventRoom)
+            {
+                Terminal(t,eventRoom);
+                Material accentMat=eventRoom?Mat("Event amber rail",Amber,true):Mat("Tech green rail",Hex("#54CBB0"),true);
+                for(int side=-1;side<=1;side+=2)
+                    for(int i=0;i<3;i++)
+                        Box(t,"Terminal perimeter rail "+side+" "+i,new Vector3(side*(3f+i*.7f),.025f,0),new Vector3(.12f,.04f,4f),accentMat,false);
+            }
+            if(!boss)Group(t,"CollectionSpawn",new Vector3(3.5f,1f,-3.5f));
+            if(boss || (!tech&&!eventRoom))
+                for(int i=0;i<(boss?4:6);i++)
+                    Group(t,"B01Spawn"+i,new Vector3(boss?(i%2==0?-5f:5f):(i%3-1)*3.2f,1f,boss?(i<2?0f:5f):1.5f+(i/3)*3f));
+            // Decorative architecture stays out of the collision path of the current AI.
+            for(int side=-1;side<=1;side+=2)
+                for(int i=0;i<3;i++)
+                    Box(t,"Wall light strip "+side+" "+i,new Vector3(side*(h-.25f),2.4f,-h+4+i*(size-8)/2),new Vector3(.08f,.15f,2f),cyan,false);
 
-            Color accent = eventRoom ? Amber : boss ? Violet : Cyan;
+            Color accent = eventRoom ? Amber : boss ? Red : tech ? Hex("#54CBB0") : Cyan;
             Light(t, "Low ambient practical light", new Vector3(0f, 3.0f, 0f),
                 accent, 1.2f, boss ? 13f : 10f);
             Light(t, "Entry light", new Vector3(0f, 2.6f, -h + 3f),
