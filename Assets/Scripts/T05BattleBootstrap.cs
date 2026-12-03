@@ -13,6 +13,7 @@ namespace CivilizationExchange
         private CombatHealth playerHealth;
         private PlayerShooter shooter;
         private bool initialized;
+        private T06GameFlow gameFlow;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void InitializeOnSceneLoad()
@@ -69,7 +70,17 @@ namespace CivilizationExchange
                 120f, 1.5f, 20f, 1.7f, 2f, 2.3f, player.transform);
 
             initialized = true;
+            gameFlow = gameObject.AddComponent<T06GameFlow>();
+            gameFlow.Initialize(this, controller, shooter, playerHealth);
             Debug.Log("[T05] Combat ready: mouse-left or J to shoot; two enemies available.");
+        }
+
+        public void ResetBattle(Transform playerTarget)
+        {
+            EnsureEnemy("T04 Training Dummy", new Vector3(4f, 1.05f, 4f),
+                30f, 2.2f, 10f, 1.2f, 1.4f, 1.7f, playerTarget);
+            EnsureEnemy("T05 Boss", new Vector3(-5f, 1.5f, 5f),
+                120f, 1.5f, 20f, 1.7f, 2f, 2.3f, playerTarget);
         }
 
         private static void EnsureEnemy(string objectName, Vector3 position,
@@ -87,6 +98,7 @@ namespace CivilizationExchange
                 Debug.Log("[T05] Spawned missing enemy: " + objectName);
             }
 
+            enemy.transform.position = position;
             CombatHealth health = enemy.GetComponent<CombatHealth>();
             if (health == null)
             {
@@ -94,7 +106,7 @@ namespace CivilizationExchange
                 health.maxHealth = maxHp;
                 health.ResetToMaximum();
             }
-            else if (objectName == "T05 Boss")
+            else
             {
                 health.maxHealth = maxHp;
                 health.ResetToMaximum();
@@ -114,7 +126,7 @@ namespace CivilizationExchange
 
         private void OnGUI()
         {
-            if (!initialized) return;
+            if (!initialized || gameFlow != null) return;
 
             bool alive = playerHealth != null;
             int enemies = FindObjectsByType<EnemyChaseAI>(FindObjectsSortMode.None).Length;

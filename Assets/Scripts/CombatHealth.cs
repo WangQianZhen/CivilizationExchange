@@ -7,6 +7,7 @@ namespace CivilizationExchange
     {
         [Min(1f)] public float maxHealth = 30f;
         public float CurrentHealth { get; private set; }
+        public bool destroyOnDeath = true;
 
         private void Awake()
         {
@@ -28,7 +29,8 @@ namespace CivilizationExchange
             if (CurrentHealth <= 0f)
             {
                 Debug.Log(name + " defeated!");
-                Destroy(gameObject);
+                if (destroyOnDeath)
+                    Destroy(gameObject);
             }
         }
     }
