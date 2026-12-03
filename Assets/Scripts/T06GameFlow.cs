@@ -43,7 +43,9 @@ namespace CivilizationExchange
 
             collectibles = gameObject.AddComponent<T07CollectibleManager>();
             collectibles.Initialize(controller, shooter);
-            map = GetComponent<T08RandomRoomMap>();
+            // Prefer a scene-authored map component so the art team can
+            // assign room prefab references in the Inspector before Play.
+            map = FindFirstObjectByType<T08RandomRoomMap>();
             if (map == null) map = gameObject.AddComponent<T08RandomRoomMap>();
             map.Initialize(playerTransform, originalPosition);
 
