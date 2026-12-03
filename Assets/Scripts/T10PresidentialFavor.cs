@@ -61,6 +61,21 @@ namespace CivilizationExchange
             Debug.Log("[T10] " + LastFavorChange);
         }
 
+        public void ApplyNewsChange(int delta, T09StockMarket market)
+        {
+            if (delta == 0) return;
+            int before = Favor;
+            Favor = Mathf.Clamp(Favor + delta, 0, 100);
+            LastFavorChange += " | NEWS " + (delta > 0 ? "+" : "") +
+                delta + ": " + before + " -> " + Favor;
+            if (Favor >= 100)
+                TriggerPolicy("PRESIDENTIAL POLICY SHOCK: AI sector -20%",
+                    0.80m, market);
+            else if (Favor <= 0)
+                TriggerPolicy("INDUSTRY CRISIS: AI sector -35%",
+                    0.65m, market);
+        }
+
         private void TriggerPolicy(string description, decimal priceFactor,
             T09StockMarket market)
         {

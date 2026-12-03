@@ -27,6 +27,9 @@ namespace CivilizationExchange
         private T09StockMarket market;
         private T10PresidentialFavor favor;
         private T07CollectibleManager collectibles;
+        private T11NewsSystem newsSystem;
+        private Text newsHistoryText;
+        private Text newsReadStatus;
         private Canvas canvas;
         private Font font;
         private Text overviewText;
@@ -39,12 +42,14 @@ namespace CivilizationExchange
         private int selectedTab;
 
         public void Initialize(T06GameFlow gameFlow, T09StockMarket stock,
-            T10PresidentialFavor president, T07CollectibleManager items)
+            T10PresidentialFavor president, T07CollectibleManager items,
+            T11NewsSystem news)
         {
             flow = gameFlow;
             market = stock;
             favor = president;
             collectibles = items;
+            newsSystem = news;
             font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             EnsureEventSystem();
             BuildUI();
@@ -256,10 +261,24 @@ namespace CivilizationExchange
 
         private void BuildNews()
         {
-            GameObject card = ContentCard(pages[2], "NEWS DESK");
-            newsText = Label("NewsPlaceholder", card.transform, "", 22,
+            GameObject card = ContentCard(pages[2], "NEWS / FICTIONAL INDUSTRY");
+            newsReadStatus = Label("NewsStatus", card.transform, "", 18,
+                Accent, new Vector2(0, 1), new Vector2(1, 1),
+                new Vector2(30, -108), new Vector2(-30, -75));
+            newsText = Label("LatestBulletin", card.transform, "", 21,
+                TextColor, new Vector2(0, 1), new Vector2(1, 1),
+                new Vector2(30, -295), new Vector2(-30, -113));
+            Label("HistoryTitle", card.transform, "RECENT BULLETINS", 20,
+                Secondary, new Vector2(0, 1), new Vector2(1, 1),
+                new Vector2(30, -338), new Vector2(-30, -299));
+            newsHistoryText = Label("History", card.transform, "", 17,
                 TextColor, Vector2.zero, Vector2.one,
-                new Vector2(30, 50), new Vector2(-30, -96));
+                new Vector2(30, 95), new Vector2(-30, -341));
+            MakeButton("ReadButton", card.transform, "MARK AS READ",
+                new Vector2(1, 0), new Vector2(1, 0),
+                new Vector2(-240, 18), new Vector2(-30, 76),
+                () => { if (newsSystem != null) newsSystem.MarkRead(); RefreshData(); },
+                Accent);
         }
 
         private void BuildCollection()
@@ -295,6 +314,11 @@ namespace CivilizationExchange
             else if (buying) market.Buy(amount);
             else market.Sell(amount);
             RefreshData();
+        }
+
+        public void OpenNewsOnReturn()
+        {
+            if (pages[2] != null) ShowPage(2);
         }
 
         private void ShowPage(int index)
@@ -333,11 +357,34 @@ namespace CivilizationExchange
                 "MOTION CHIP  /  Movement +20%\n\n" +
                 "UNLOCKED THIS PLAY SESSION:\n" + collectibles.CollectionSummary +
                 "\n\nPermanent save will be implemented in T12.";
-            newsText.text =
-                "NEWS FEED COMING IN T11\n\n" +
-                "Most recent presidential bulletin:\n" + favor.LastPolicyMessage +
-                "\n\nA random news archive and event outcomes " +
-                "will be added in T11.";
+            if (newsSystem != null && newsSystem.HasNews)
+            {
+                T11NewsSystem.NewsRecord latest = newsSystem.Latest;
+                newsReadStatus.text = newsSystem.HasUnreadNews ?
+                    "NEW BULLETIN" : "ALL NEWS READ";
+                newsText.text = "RUN #" + latest.Run + " / " + latest.Category + "\\n" +
+                    latest.Title + "\\n" + latest.Body + "\\n" +
+                    latest.Effect + "\\n" +
+                    "STOCK: $" + latest.PriceBefore.ToString("N2") +
+                    " -> $" + latest.PriceAfter.ToString("N2");
+                System.Text.StringBuilder archive = new System.Text.StringBuilder();
+                int visible = Mathf.Min(7, newsSystem.History.Count);
+                for (int i = 0; i < visible; i++)
+                {
+                    T11NewsSystem.NewsRecord item = newsSystem.History[i];
+                    archive.Append("#").Append(item.Run).Append(" / ")
+                        .Append(item.Category).Append(" / ")
+                        .Append(item.Title).Append(" / ")
+                        .Append(item.Effect).Append("\\n");
+                }
+                newsHistoryText.text = archive.ToString();
+            }
+            else
+            {
+                newsReadStatus.text = "NO BULLETINS YET";
+                newsText.text = "Complete a mission to generate the first fictional news story.";
+                newsHistoryText.text = "History will appear after your first mission.";
+            }
         }
 
         private void Update()

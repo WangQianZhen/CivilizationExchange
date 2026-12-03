@@ -24,6 +24,7 @@ namespace CivilizationExchange
         private T09StockMarket stockMarket;
         private T10PresidentialFavor presidentialFavor;
         private O01OfficeUI officeUI;
+        private T11NewsSystem newsSystem;
         public bool IsOffice => initialized && phase == Phase.Office;
         public int CompletedRuns => completedRuns;
         public int Victories => victories;
@@ -62,10 +63,12 @@ namespace CivilizationExchange
             map.Initialize(playerTransform, originalPosition);
             stockMarket = gameObject.AddComponent<T09StockMarket>();
             presidentialFavor = gameObject.AddComponent<T10PresidentialFavor>();
+            newsSystem = gameObject.AddComponent<T11NewsSystem>();
 
             initialized = true;
             officeUI = gameObject.AddComponent<O01OfficeUI>();
-            officeUI.Initialize(this, stockMarket, presidentialFavor, collectibles);
+            officeUI.Initialize(this, stockMarket, presidentialFavor,
+                collectibles, newsSystem);
             EnterOffice();
         }
 
@@ -87,6 +90,8 @@ namespace CivilizationExchange
             phase = Phase.Office;
             Time.timeScale = 0f;
             SetGameplayEnabled(false);
+            if (officeUI != null && newsSystem != null && newsSystem.HasUnreadNews)
+                officeUI.OpenNewsOnReturn();
         }
 
         private void BeginMission()
@@ -185,6 +190,8 @@ namespace CivilizationExchange
             if (stockMarket != null) stockMarket.ApplyMissionResult(victory);
             if (presidentialFavor != null)
                 presidentialFavor.ApplyMissionResult(victory, stockMarket);
+            if (newsSystem != null)
+                newsSystem.ResolveForRun(completedRuns, stockMarket, presidentialFavor);
 
             SetGameplayEnabled(false);
             Time.timeScale = 0f;

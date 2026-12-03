@@ -83,6 +83,19 @@ namespace CivilizationExchange
             LastMessage = "Enter a positive whole number of shares.";
         }
 
+        public void ApplyNewsImpact(decimal multiplier, string headline)
+        {
+            if (multiplier <= 0m || multiplier > 2m) return;
+            decimal before = SharePrice;
+            SharePrice = Math.Max(0.01m, Math.Round(before * multiplier,
+                2, MidpointRounding.AwayFromZero));
+            LastPriceChangeText += " | NEWS: $" + Money(before) +
+                " -> $" + Money(SharePrice);
+            LastMessage = "NEWS: " + headline;
+            Debug.Log("[T11] " + headline + ": $" + Money(before) +
+                " -> $" + Money(SharePrice));
+        }
+
         public void ApplyPolicyShock(decimal multiplier, string description)
         {
             // A single, additional price adjustment after normal mission
