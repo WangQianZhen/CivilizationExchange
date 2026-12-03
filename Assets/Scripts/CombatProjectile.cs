@@ -30,6 +30,9 @@ namespace CivilizationExchange
 
         private bool IsOwner(Collider collider)
         {
+            // Destroy(Collider) is deferred until the end of the frame.
+            // Ignore this projectile's own primitive collider as well.
+            if (collider.transform == transform) return true;
             return source != null &&
                 (collider.transform == source || collider.transform.IsChildOf(source));
         }
