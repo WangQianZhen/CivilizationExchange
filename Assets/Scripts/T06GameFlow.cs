@@ -28,6 +28,11 @@ namespace CivilizationExchange
         private T10PresidentialFavor presidentialFavor;
         private O01OfficeUI officeUI;
         private T11NewsSystem newsSystem;
+        private T12LocalSave save;
+        public string SaveStatus=>save!=null?save.Status:"Save unavailable";
+        public void SaveProgress(){if(save!=null)save.Write();}
+        public void ResetProgress(){if(IsOffice && save!=null)save.Reset();}
+        public void RestoreCounters(int wins,int losses){victories=wins;defeats=losses;completedRuns=wins+losses;}
         public bool IsOffice => initialized && phase == Phase.Office;
         public int CompletedRuns => completedRuns;
         public int Victories => victories;
@@ -69,6 +74,8 @@ namespace CivilizationExchange
             stockMarket = gameObject.AddComponent<T09StockMarket>();
             presidentialFavor = gameObject.AddComponent<T10PresidentialFavor>();
             newsSystem = gameObject.AddComponent<T11NewsSystem>();
+            save=gameObject.AddComponent<T12LocalSave>();
+            save.Initialize(this,stockMarket,presidentialFavor,newsSystem,collectibles);
 
             initialized = true;
             officeUI = gameObject.AddComponent<O01OfficeUI>();
@@ -172,7 +179,7 @@ namespace CivilizationExchange
             if (!initialized) return;
             if (phase == Phase.RoomClear)
             {
-                if(C03Interact.Pressed() && map!=null && map.TryPickup(playerTransform))return;
+                if(C03Interact.Pressed() && map!=null && map.TryPickup(playerTransform)){SaveProgress();return;}
                 if (map != null && map.TryWalkThroughDoor(playerTransform))
                 {
                     CombatProjectile.ClearAll();
@@ -189,7 +196,7 @@ namespace CivilizationExchange
                 return;
             }
 
-            if(!eventOpen && C03Interact.Pressed() && map!=null && map.TryPickup(playerTransform))return;
+            if(!eventOpen && C03Interact.Pressed() && map!=null && map.TryPickup(playerTransform)){SaveProgress();return;}
             if(map != null && map.HasRoomChoice && !eventOpen &&
                 map.NearTerminal(playerTransform) && C03Interact.Pressed())
             {
@@ -231,6 +238,7 @@ namespace CivilizationExchange
             if (newsSystem != null)
                 newsSystem.ResolveForRun(completedRuns, stockMarket, presidentialFavor);
 
+            SaveProgress();
             SetGameplayEnabled(false);
             Time.timeScale = 0f;
             Debug.Log("[T06] Mission " + (victory ? "SUCCESS" : "FAILED") +
@@ -246,8 +254,8 @@ namespace CivilizationExchange
                 return;
             }
 
-            if (isBuy) stockMarket.Buy(quantity);
-            else stockMarket.Sell(quantity);
+            if (isBuy) {if(stockMarket.Buy(quantity))SaveProgress();}
+            else if(stockMarket.Sell(quantity))SaveProgress();
         }
 
         private void OnGUI()
@@ -329,7 +337,7 @@ namespace CivilizationExchange
                 GUI.Label(new Rect(x + 20f, y + 73f, width - 40f, 24f),
                     "Skills: " + skills.Summary);
                 GUI.Label(new Rect(x + 20f, y + 100f, width - 40f, 24f),
-                    "Run skills reset on return.");
+                    "Picked up collection items are retained.");
                 GUI.Label(new Rect(x + 20f, y + 131f, width - 40f, 24f),
                     "Runs: " + completedRuns + "  Wins: " + victories +
                     "  Losses: " + defeats);

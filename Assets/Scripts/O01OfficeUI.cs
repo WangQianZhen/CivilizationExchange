@@ -34,6 +34,8 @@ namespace CivilizationExchange
         private Font font;
         private Text overviewText;
         private Text presidentState;
+        private Text saveState;
+        private bool confirmReset;
         private R06PresidentPortrait portrait;
         private Text marketText;
         private Text feedbackText;
@@ -222,6 +224,10 @@ namespace CivilizationExchange
             var rt=imageGo.GetComponent<RectTransform>();rt.anchorMin=new Vector2(0,.18f);rt.anchorMax=Vector2.one;rt.offsetMin=new Vector2(12,8);rt.offsetMax=new Vector2(-12,-8);
             portrait=gameObject.AddComponent<R06PresidentPortrait>();portrait.Initialize(imageGo.GetComponent<RawImage>());
             presidentState=Label("PresidentState",panel.transform,"",20,TextColor,Vector2.zero,new Vector2(1,.18f),Vector2.zero,Vector2.zero,TextAnchor.MiddleCenter);
+            saveState=Label("SaveStatus",pages[0].transform,"",16,Secondary,new Vector2(0,0),new Vector2(1,0),new Vector2(28,9),new Vector2(-550,53));
+            MakeButton("ResetSave",pages[0].transform,"RESET SAVE",new Vector2(1,0),new Vector2(1,0),new Vector2(-510,7),new Vector2(-280,57),()=>{
+                if(!confirmReset){confirmReset=true;return;}confirmReset=false;flow.ResetProgress();RefreshData();
+            },new Color(.45f,.24f,.24f));
             MakeButton("GoMission", pages[0].transform, "VIEW MISSION",
                 new Vector2(1, 0), new Vector2(1, 0),
                 new Vector2(-265, 7), new Vector2(-28, 57),
@@ -287,7 +293,7 @@ namespace CivilizationExchange
             MakeButton("ReadButton", card.transform, "MARK AS READ",
                 new Vector2(1, 0), new Vector2(1, 0),
                 new Vector2(-240, 18), new Vector2(-30, 76),
-                () => { if (newsSystem != null) newsSystem.MarkRead(); RefreshData(); },
+                () => { if (newsSystem != null) newsSystem.MarkRead(); flow.SaveProgress(); RefreshData(); },
                 Accent);
         }
 
@@ -327,8 +333,8 @@ namespace CivilizationExchange
             int amount;
             if (!int.TryParse(quantityInput.text, out amount) || amount <= 0)
                 market.ReportInvalidQuantity();
-            else if (buying) market.Buy(amount);
-            else market.Sell(amount);
+            else if (buying) {if(market.Buy(amount))flow.SaveProgress();}
+            else if(market.Sell(amount))flow.SaveProgress();
             RefreshData();
         }
 
@@ -339,6 +345,7 @@ namespace CivilizationExchange
 
         private void ShowPage(int index)
         {
+            confirmReset=false;
             selectedTab = index;
             for (int i = 0; i < pages.Length; i++)
             {
@@ -352,6 +359,7 @@ namespace CivilizationExchange
         private void RefreshData()
         {
             if (market == null || favor == null || collectibles == null) return;
+            if(saveState!=null)saveState.text=confirmReset?"Click RESET SAVE again to confirm.":flow.SaveStatus;
             if(presidentState!=null)presidentState.text="PRESIDENT / "+(favor.Favor>=75?"PLEASED":favor.Favor<=24?"DISPLEASED":"NEUTRAL");
             overviewText.text =
                 "VIRTUAL ASSETS: $" + market.NetWorthText + "\n\n" +

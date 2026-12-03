@@ -1,0 +1,2 @@
+# Batch 02
+S03 six procedural hardware models, 50% normal-room spawn, E pickup priority, immediate record and save. S04 six-slot textual collection grid. R06 animated RenderTexture president portrait and favor status. T12 JSON persistentDataPath/civilization-save-v1.json, decimal values as invariant strings, backup fallback, reset via two clicks on Overview, save on pickup/trade/read/settlement. Skills and room progress excluded. Build: rerun R03 Prepare Pawn Build Assets for PresidentPawn. No scene edits. Local Unity validation required.
