@@ -111,9 +111,8 @@ namespace CivilizationExchange
 
         private void GoToNextRoom()
         {
-            if (phase != Phase.RoomClear || map == null || map.IsBossRoom) return;
-            map.AdvanceRoom();
-            EnterMapRoom();
+            // Removed button-only progression. Walking through a physical door
+            // now calls map.TryWalkThroughDoor() in Update.
         }
 
         private void ApplyRoomChoice(int index)
@@ -124,7 +123,17 @@ namespace CivilizationExchange
 
         private void Update()
         {
-            if (!initialized || phase != Phase.Battle) return;
+            if (!initialized) return;
+            if (phase == Phase.RoomClear)
+            {
+                if (map != null && map.TryWalkThroughDoor(playerTransform))
+                {
+                    phase = Phase.Battle;
+                    SetGameplayEnabled(true);
+                }
+                return;
+            }
+            if (phase != Phase.Battle) return;
 
             if (playerHealth == null || playerHealth.CurrentHealth <= 0f)
             {
@@ -139,8 +148,9 @@ namespace CivilizationExchange
                 else
                 {
                     phase = Phase.RoomClear;
-                    SetGameplayEnabled(false);
-                    Time.timeScale = 0f;
+                    // Keep time running and movement enabled: the user must
+                    // physically walk into a newly unlocked exit.
+                    if (map != null) map.UnlockExits();
                 }
             }
         }
@@ -238,14 +248,15 @@ namespace CivilizationExchange
             }
             else if (phase == Phase.RoomClear)
             {
-                GUI.Box(new Rect(x, y, width, 240f), "ROOM COMPLETE");
-                GUI.Label(new Rect(x + 20f, y + 52f, width - 40f, 28f),
+                GUI.Box(new Rect(12f, 12f, 390f, 150f), "ROOM COMPLETE - OPEN DOORS");
+                GUI.Label(new Rect(22f, 40f, 368f, 24f),
                     map != null ? map.RoomProgressText : "");
-                GUI.Label(new Rect(x + 20f, y + 98f, width - 40f, 25f),
-                    "Continue to the next random room.");
-                if (GUI.Button(new Rect(x + 20f, y + 152f, width - 40f, 52f),
-                    "NEXT ROOM"))
-                    GoToNextRoom();
+                GUI.Label(new Rect(22f, 67f, 368f, 24f),
+                    "LEFT (green): " + (map != null ? map.LeftDoorText : ""));
+                GUI.Label(new Rect(22f, 91f, 368f, 24f),
+                    "RIGHT (blue): " + (map != null ? map.RightDoorText : ""));
+                GUI.Label(new Rect(22f, 118f, 368f, 24f),
+                    "WALK to a door in the north (+Z) wall to continue.");
             }
             else if (phase == Phase.Result)
             {

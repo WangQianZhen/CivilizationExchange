@@ -1,140 +1,125 @@
-using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace CivilizationExchange
 {
     /// <summary>
-    /// T08: three shuffled room types (combat, tech reward, event) followed by a
-    /// guaranteed boss room. Runtime modular rooms use primitive fallback geometry;
-    /// optional prefabs may replace each room type through Inspector.
-    /// Only the current room and its encounters are active at any time.
+    /// T08.2: Physical exit doors, real route choices, and socket-aligned room
+    /// prefabs. Three unique normal rooms in a chosen order, then one Boss.
+    /// All rooms remain physically joined as the player moves forward.
     /// </summary>
     public sealed class T08RandomRoomMap : MonoBehaviour
     {
         private enum RoomKind { Combat, Tech, Event, Boss }
 
-        [Header("Optional room prefabs from the art team")]
+        [Header("Optional art prefabs (same orientation, +Z is forward)")]
         public GameObject combatRoomPrefab;
         public GameObject techRoomPrefab;
         public GameObject eventRoomPrefab;
         public GameObject bossRoomPrefab;
 
-        [Header("Room generation")]
+        [Header("Fallback module and door settings")]
         [Min(12f)] public float roomSize = 22f;
-        [Min(25f)] public float roomSpacing = 32f;
+        [Min(0.5f)] public float doorTriggerRadius = 1.45f;
 
-        private readonly RoomKind[] rooms = new RoomKind[4];
-        private readonly GameObject[] modules = new GameObject[4];
-        private GameObject generatedRoot;
+        private readonly List<RoomKind> remaining = new List<RoomKind>();
+        private readonly List<GameObject> builtRooms = new List<GameObject>();
+        private GameObject root;
+        private GameObject currentRoom;
+        private GameObject originalFloor;
+        private bool originalFloorActive;
         private Transform player;
         private Vector3 startPosition;
-        private GameObject originalFloor;
-        private bool floorWasActive;
+        private RoomKind currentKind;
         private int roomIndex;
-        private bool choiceResolved;
-        private bool entered;
-        private int randomEvent;
         private int runNumber;
+        private int randomEvent;
+        private bool entered;
+        private bool choiceResolved;
+        private bool doorsUnlocked;
+        private bool transitionPending;
 
-        public int RemainingEnemies
-        {
-            get
-            {
-                if (!entered || !IsCombatRoom) return 0;
-                int result = 0;
-                EnemyChaseAI[] all = FindObjectsByType<EnemyChaseAI>(FindObjectsSortMode.None);
-                foreach (EnemyChaseAI enemy in all)
-                    if (enemy != null && enemy.gameObject.activeInHierarchy) result++;
-                return result;
-            }
-        }
-
-        public bool IsBossRoom => rooms[roomIndex] == RoomKind.Boss;
-        public bool IsTechRoom => rooms[roomIndex] == RoomKind.Tech;
-        public bool IsCombatRoom => rooms[roomIndex] == RoomKind.Combat || IsBossRoom;
+        public bool IsBossRoom => currentKind == RoomKind.Boss;
+        public bool IsTechRoom => currentKind == RoomKind.Tech;
+        public bool IsCombatRoom => currentKind == RoomKind.Combat || IsBossRoom;
         public bool HasRoomChoice => entered && !IsCombatRoom && !choiceResolved;
         public bool IsCurrentRoomComplete =>
             entered && (IsCombatRoom ? RemainingEnemies == 0 : choiceResolved);
 
         public string RoomProgressText =>
-            "Room " + (roomIndex + 1) + "/4 - " + rooms[roomIndex] +
-            "  |  Run #" + runNumber;
+            "Room " + (roomIndex + 1) + "/4 - " + currentKind + " | Run #" + runNumber;
+
+        public int RemainingEnemies
+        {
+            get
+            {
+                if (!entered || !IsCombatRoom || currentRoom == null) return 0;
+                int count = 0;
+                EnemyChaseAI[] enemies = currentRoom.GetComponentsInChildren<EnemyChaseAI>(true);
+                foreach (EnemyChaseAI enemy in enemies)
+                {
+                    if (enemy != null && enemy.gameObject.activeInHierarchy)
+                    {
+                        CombatHealth health = enemy.GetComponent<CombatHealth>();
+                        if (health == null || health.CurrentHealth > 0f) count++;
+                    }
+                }
+                return count;
+            }
+        }
+
+        public string LeftDoorText => GetDoorChoice(true).ToString();
+        public string RightDoorText =>
+            GetDoorChoice(false).HasValue ? GetDoorChoice(false).Value.ToString() : "LOCKED";
+        public bool HasRightDoor => GetDoorChoice(false).HasValue;
 
         public string RoomChoiceDescription => IsTechRoom
             ? "Find spare hardware in this room."
-            : (randomEvent == 0
-                ? "Market rumor: take a risk or play safe?"
-                : "AI policy change: repair or accelerate?");
-
+            : randomEvent == 0 ? "Market rumor: take a risk or play safe?"
+                               : "AI policy change: repair or accelerate?";
         public string RoomChoiceOptionA => IsTechRoom
             ? "REPAIR KIT - Restore 25 HP"
-            : randomEvent == 0
-                ? "TAKE RISK - Recover 40 HP, pay 10 HP"
-                : "REPAIR - Restore 20 HP";
-
+            : randomEvent == 0 ? "TAKE RISK - Recover 40 HP, pay 10 HP"
+                               : "REPAIR - Restore 20 HP";
         public string RoomChoiceOptionB => IsTechRoom
             ? "ENERGY CELL - Restore 10 HP"
-            : randomEvent == 0
-                ? "PLAY SAFE - Restore 10 HP"
-                : "ACCELERATE - +10% attack this run";
+            : randomEvent == 0 ? "PLAY SAFE - Restore 10 HP"
+                               : "ACCELERATE - +10% attack this run";
 
         public void Initialize(Transform playerTransform, Vector3 origin)
         {
             player = playerTransform;
             startPosition = origin;
             originalFloor = GameObject.Find("ArenaFloor");
-            if (originalFloor != null) floorWasActive = originalFloor.activeSelf;
+            if (originalFloor != null) originalFloorActive = originalFloor.activeSelf;
         }
 
         public void CreateNewRun()
         {
             CloseMap();
             if (originalFloor != null) originalFloor.SetActive(false);
-
-            roomIndex = 0;
-            choiceResolved = false;
-            entered = false;
             runNumber++;
-            randomEvent = UnityEngine.Random.Range(0, 2);
-            rooms[0] = RoomKind.Combat;
-            rooms[1] = RoomKind.Tech;
-            rooms[2] = RoomKind.Event;
-            rooms[3] = RoomKind.Boss;
+            roomIndex = 0;
+            remaining.Clear();
+            remaining.Add(RoomKind.Combat);
+            remaining.Add(RoomKind.Tech);
+            remaining.Add(RoomKind.Event);
 
-            // Fisher-Yates shuffle normal rooms; boss stays last.
-            for (int i = 2; i > 0; i--)
-            {
-                int j = UnityEngine.Random.Range(0, i + 1);
-                RoomKind temp = rooms[i];
-                rooms[i] = rooms[j];
-                rooms[j] = temp;
-            }
+            int first = Random.Range(0, remaining.Count);
+            currentKind = remaining[first];
+            remaining.RemoveAt(first);
 
-            generatedRoot = new GameObject("T08 Generated Room Modules");
-            for (int i = 0; i < rooms.Length; i++)
-            {
-                Vector3 center = RoomCenter(i);
-                GameObject prefab = PrefabFor(rooms[i]);
-                GameObject module = prefab != null
-                    ? Instantiate(prefab, center, Quaternion.identity, generatedRoot.transform)
-                    : CreateFallbackRoom(i, center);
-
-                module.name = "T08 Room " + (i + 1) + " - " + rooms[i];
-                modules[i] = module;
-                module.SetActive(false);
-            }
-
-            Debug.Log("[T08] Room order: " + rooms[0] + " -> " +
-                rooms[1] + " -> " + rooms[2] + " -> Boss");
+            root = new GameObject("T08.2 Connected Room Prefabs");
+            currentRoom = InstantiateRoom(currentKind, startPosition, null);
+            builtRooms.Add(currentRoom);
+            entered = false;
+            doorsUnlocked = false;
+            transitionPending = false;
+            Debug.Log("[T08.2] First room: " + currentKind +
+                " | Remaining choices: " + remaining.Count);
         }
 
-        private Vector3 RoomCenter(int index)
-        {
-            return new Vector3(startPosition.x, 0f,
-                startPosition.z + index * Mathf.Max(roomSpacing, roomSize + 3f));
-        }
-
-        private GameObject PrefabFor(RoomKind kind)
+        private GameObject RoomPrefab(RoomKind kind)
         {
             switch (kind)
             {
@@ -145,89 +130,182 @@ namespace CivilizationExchange
             }
         }
 
-        private GameObject CreateFallbackRoom(int index, Vector3 center)
+        private GameObject InstantiateRoom(RoomKind kind, Vector3 center,
+            Transform alignEntranceTo)
         {
-            GameObject root = new GameObject("Room Module");
-            root.transform.SetParent(generatedRoot.transform);
-            root.transform.position = center;
+            GameObject prefab = RoomPrefab(kind);
+            GameObject module;
 
-            CreateBlock(root.transform, "ArenaFloor", new Vector3(0f, -0.18f, 0f),
-                new Vector3(roomSize, 0.35f, roomSize),
-                new Color(0.25f, 0.30f, 0.33f));
-            float half = roomSize * 0.5f;
-            CreateBlock(root.transform, "North Wall", new Vector3(0f, 1f, half),
-                new Vector3(roomSize, 2f, 0.5f), Color.gray);
-            CreateBlock(root.transform, "South Wall", new Vector3(0f, 1f, -half),
-                new Vector3(roomSize, 2f, 0.5f), Color.gray);
-            CreateBlock(root.transform, "West Wall", new Vector3(-half, 1f, 0f),
-                new Vector3(0.5f, 2f, roomSize), Color.gray);
-            CreateBlock(root.transform, "East Wall", new Vector3(half, 1f, 0f),
-                new Vector3(0.5f, 2f, roomSize), Color.gray);
+            if (prefab == null)
+                module = BuildFallback(kind);
+            else
+            {
+                module = Instantiate(prefab, Vector3.zero, Quaternion.identity, root.transform);
+                module.name = "Room Prefab - " + kind;
+            }
 
-            Color marker = rooms[index] == RoomKind.Combat ? Color.red :
-                rooms[index] == RoomKind.Tech ? Color.cyan :
-                rooms[index] == RoomKind.Event ? Color.yellow : Color.magenta;
-            CreateBlock(root.transform, "Room Type Marker",
-                new Vector3(0f, 0.06f, 5f), new Vector3(3f, 0.12f, 3f), marker);
-            return root;
+            Transform entrance = Socket(module.transform, "Entrance",
+                new Vector3(0f, 0f, -roomSize * 0.5f));
+            Socket(module.transform, "ExitLeft",
+                new Vector3(-roomSize * 0.23f, 0f, roomSize * 0.5f));
+            Socket(module.transform, "ExitRight",
+                new Vector3(roomSize * 0.23f, 0f, roomSize * 0.5f));
+            Socket(module.transform, "PlayerSpawn",
+                new Vector3(0f, 1f, -roomSize * 0.5f + 3f));
+            Socket(module.transform, "EnemySpawnA", new Vector3(-4f, 1f, 2f));
+            Socket(module.transform, "EnemySpawnB", new Vector3(4f, 1f, 4f));
+            Socket(module.transform, "BossSpawn", new Vector3(0f, 1.5f, 3f));
+
+            // Entrance and selected exit are socket aligned in world space.
+            // Prefabs must use consistent +Z forward and unscaled root.
+            module.transform.position = alignEntranceTo == null
+                ? center
+                : alignEntranceTo.position - entrance.localPosition;
+
+            LockDoors(module, false, false);
+            return module;
         }
 
-        private static void CreateBlock(Transform parent, string name,
-            Vector3 localPosition, Vector3 localScale, Color color)
+        private Transform Socket(Transform rootTransform, string name, Vector3 fallback)
         {
-            GameObject block = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            block.name = name;
-            block.transform.SetParent(parent, false);
-            block.transform.localPosition = localPosition;
-            block.transform.localScale = localScale;
-            Renderer renderer = block.GetComponent<Renderer>();
+            Transform found = FindChildRecursive(rootTransform, name);
+            if (found != null) return found;
+            GameObject marker = new GameObject(name);
+            marker.transform.SetParent(rootTransform, false);
+            marker.transform.localPosition = fallback;
+            if (rootTransform.gameObject.name.StartsWith("Room Prefab"))
+                Debug.LogWarning("[T08.2] Prefab " + rootTransform.name +
+                    " is missing socket " + name + "; using fallback position.");
+            return marker.transform;
+        }
+
+        private static Transform FindChildRecursive(Transform ancestor, string name)
+        {
+            Transform[] children = ancestor.GetComponentsInChildren<Transform>(true);
+            foreach (Transform child in children)
+                if (child != ancestor && child.name == name) return child;
+            return null;
+        }
+
+        private GameObject BuildFallback(RoomKind kind)
+        {
+            GameObject module = new GameObject("Fallback Room " + kind);
+            module.transform.SetParent(root.transform, false);
+
+            float h = roomSize * 0.5f;
+            Block(module.transform, "Floor",
+                new Vector3(0f, -0.2f, 0f),
+                new Vector3(roomSize, 0.4f, roomSize), Color.gray, false);
+            Block(module.transform, "West Wall",
+                new Vector3(-h, 1.5f, 0f), new Vector3(0.4f, 3f, roomSize),
+                Color.gray, false);
+            Block(module.transform, "East Wall",
+                new Vector3(h, 1.5f, 0f), new Vector3(0.4f, 3f, roomSize),
+                Color.gray, false);
+
+            // South entrance gap at local x=0, north exits at x=+-0.23*size.
+            Wall(module.transform, "South West", -h, -2f, -h);
+            Wall(module.transform, "South East", 2f, h, -h);
+            float doorX = roomSize * 0.23f;
+            float gapHalf = 1.8f;
+            Wall(module.transform, "North Left", -h, -doorX - gapHalf, h);
+            Wall(module.transform, "North Middle", -doorX + gapHalf,
+                doorX - gapHalf, h);
+            Wall(module.transform, "North Right", doorX + gapHalf, h, h);
+
+            // These blocks are removed when a cleared room unlocks a route.
+            Block(module.transform, "DoorBlockLeft",
+                new Vector3(-doorX, 1.2f, h),
+                new Vector3(gapHalf * 2f, 2.4f, 0.5f),
+                Color.red, false);
+            Block(module.transform, "DoorBlockRight",
+                new Vector3(doorX, 1.2f, h),
+                new Vector3(gapHalf * 2f, 2.4f, 0.5f),
+                Color.red, false);
+
+            Color accent = kind == RoomKind.Combat ? new Color(0.65f, 0.25f, 0.25f)
+                : kind == RoomKind.Tech ? Color.cyan
+                : kind == RoomKind.Event ? Color.yellow : Color.magenta;
+            Block(module.transform, "Room Color",
+                new Vector3(0f, 0.02f, 5f), new Vector3(2f, 0.1f, 2f),
+                accent, true);
+            Block(module.transform, "Left Route Marker",
+                new Vector3(-doorX, 0.03f, h - 2f),
+                new Vector3(2.3f, 0.1f, 1.7f), Color.green, true);
+            Block(module.transform, "Right Route Marker",
+                new Vector3(doorX, 0.03f, h - 2f),
+                new Vector3(2.3f, 0.1f, 1.7f), Color.blue, true);
+            return module;
+        }
+
+        private static void Wall(Transform parent, string name,
+            float minX, float maxX, float z)
+        {
+            if (maxX <= minX) return;
+            Block(parent, name, new Vector3((minX + maxX) * 0.5f, 1.5f, z),
+                new Vector3(maxX - minX, 3f, 0.4f), Color.gray, false);
+        }
+
+        private static void Block(Transform parent, string name,
+            Vector3 position, Vector3 scale, Color color, bool decorative)
+        {
+            GameObject obj = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            obj.name = name;
+            obj.transform.SetParent(parent, false);
+            obj.transform.localPosition = position;
+            obj.transform.localScale = scale;
+            Renderer renderer = obj.GetComponent<Renderer>();
             if (renderer != null && renderer.material.HasProperty("_BaseColor"))
                 renderer.material.SetColor("_BaseColor", color);
+            if (decorative)
+            {
+                Collider col = obj.GetComponent<Collider>();
+                if (col != null) Destroy(col);
+            }
+        }
+
+        private static void LockDoors(GameObject room, bool allowLeft, bool allowRight)
+        {
+            Transform leftBlock = FindChildRecursive(room.transform, "DoorBlockLeft");
+            Transform rightBlock = FindChildRecursive(room.transform, "DoorBlockRight");
+            if (leftBlock != null) leftBlock.gameObject.SetActive(!allowLeft);
+            if (rightBlock != null) rightBlock.gameObject.SetActive(!allowRight);
         }
 
         public void EnterCurrentRoom(Transform playerTransform)
         {
-            if (generatedRoot == null) return;
-
-            for (int i = 0; i < modules.Length; i++)
-                if (modules[i] != null) modules[i].SetActive(i == roomIndex);
-
             player = playerTransform;
-            // CharacterController.Move will resume on the next Update.
-            CharacterController character = player.GetComponent<CharacterController>();
-            if (character != null) character.enabled = false;
-            Vector3 center = RoomCenter(roomIndex);
-            player.position = center + new Vector3(0f, startPosition.y, -5f);
-            if (character != null) character.enabled = true;
-
             entered = true;
             choiceResolved = false;
-            randomEvent = UnityEngine.Random.Range(0, 2);
+            randomEvent = Random.Range(0, 2);
+            doorsUnlocked = false;
+            transitionPending = false;
+            LockDoors(currentRoom, false, false);
+
+            TeleportTo(Socket(currentRoom.transform, "PlayerSpawn",
+                new Vector3(0f, 1f, -roomSize * 0.5f + 3f)).position);
 
             if (IsCombatRoom)
             {
                 if (IsBossRoom)
-                    SpawnEnemy("T08 Boss", center + new Vector3(0f, 1.5f, 3f),
-                        120f, 1.5f, 20f, 1.7f, true);
+                    SpawnEnemy("T08 Boss", "BossSpawn", 120f, 1.5f, 20f, 1.7f, true);
                 else
                 {
-                    SpawnEnemy("T08 Enemy A", center + new Vector3(-4f, 1f, 2f),
-                        30f, 2.2f, 10f, 1.2f, false);
-                    SpawnEnemy("T08 Enemy B", center + new Vector3(4f, 1f, 4f),
-                        30f, 2.0f, 10f, 1.3f, false);
+                    SpawnEnemy("T08 Enemy A", "EnemySpawnA", 30f, 2.2f, 10f, 1.2f, false);
+                    SpawnEnemy("T08 Enemy B", "EnemySpawnB", 30f, 2.0f, 10f, 1.3f, false);
                 }
             }
-
-            Debug.Log("[T08] Entered " + RoomProgressText);
+            Debug.Log("[T08.2] Enter " + RoomProgressText);
         }
 
-        private void SpawnEnemy(string enemyName, Vector3 position,
-            float health, float speed, float attack, float cooldown, bool boss)
+        private void SpawnEnemy(string name, string socket, float health,
+            float speed, float damage, float cooldown, bool boss)
         {
             GameObject enemy = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-            enemy.name = enemyName;
-            enemy.transform.SetParent(modules[roomIndex].transform, true);
-            enemy.transform.position = position;
+            enemy.name = name;
+            enemy.transform.SetParent(currentRoom.transform, true);
+            enemy.transform.position = Socket(currentRoom.transform, socket,
+                Vector3.zero).position;
             if (boss) enemy.transform.localScale = Vector3.one * 1.5f;
 
             CombatHealth hp = enemy.AddComponent<CombatHealth>();
@@ -237,7 +315,7 @@ namespace CivilizationExchange
             EnemyChaseAI ai = enemy.AddComponent<EnemyChaseAI>();
             ai.target = player;
             ai.moveSpeed = speed;
-            ai.attackDamage = attack;
+            ai.attackDamage = damage;
             ai.attackCooldown = cooldown;
             ai.detectionRange = 30f;
             ai.stoppingDistance = boss ? 2f : 1.4f;
@@ -249,44 +327,99 @@ namespace CivilizationExchange
             if (!HasRoomChoice || index < 0 || index > 1 || health == null) return;
 
             if (IsTechRoom)
-                RestoreHealth(health, index == 0 ? 25f : 10f);
+                health.RestoreHealth(index == 0 ? 25f : 10f);
             else if (randomEvent == 0)
             {
                 if (index == 0)
                 {
-                    RestoreHealth(health, 40f);
+                    health.RestoreHealth(40f);
                     health.TakeDamage(10f);
                 }
-                else RestoreHealth(health, 10f);
+                else health.RestoreHealth(10f);
             }
-            else if (index == 0)
-                RestoreHealth(health, 20f);
-            else if (shooter != null)
-                shooter.attackDamage *= 1.1f;
+            else if (index == 0) health.RestoreHealth(20f);
+            else if (shooter != null) shooter.attackDamage *= 1.1f;
 
             choiceResolved = true;
-            Debug.Log("[T08] " + RoomProgressText + " choice resolved.");
+            Debug.Log("[T08.2] Room choice resolved.");
         }
 
-        private static void RestoreHealth(CombatHealth health, float amount)
+        private RoomKind? GetDoorChoice(bool left)
         {
-            health.RestoreHealth(amount);
+            if (remaining.Count == 0) return left ? RoomKind.Boss : (RoomKind?)null;
+            if (left) return remaining[0];
+            return remaining.Count > 1 ? remaining[1] : (RoomKind?)null;
         }
 
-        public void AdvanceRoom()
+        public void UnlockExits()
         {
             if (!entered || !IsCurrentRoomComplete || IsBossRoom) return;
-            if (modules[roomIndex] != null) modules[roomIndex].SetActive(false);
+            doorsUnlocked = true;
+            LockDoors(currentRoom, true, HasRightDoor);
+            Debug.Log("[T08.2] Doors open: Left=" + LeftDoorText +
+                " Right=" + RightDoorText);
+        }
+
+        public bool TryWalkThroughDoor(Transform playerTransform)
+        {
+            if (!doorsUnlocked || !entered || transitionPending || IsBossRoom)
+                return false;
+
+            Vector3 point = playerTransform.position;
+            Transform left = Socket(currentRoom.transform, "ExitLeft",
+                new Vector3(-roomSize * 0.23f, 0f, roomSize * 0.5f));
+            Transform right = Socket(currentRoom.transform, "ExitRight",
+                new Vector3(roomSize * 0.23f, 0f, roomSize * 0.5f));
+
+            bool chooseLeft = CloseXZ(point, left.position);
+            bool chooseRight = HasRightDoor && CloseXZ(point, right.position);
+            if (!chooseLeft && !chooseRight) return false;
+
+            bool leftRoute = chooseLeft;
+            RoomKind? next = GetDoorChoice(leftRoute);
+            if (!next.HasValue) return false;
+            transitionPending = true;
+
+            Transform selectedExit = leftRoute ? left : right;
+            if (next.Value != RoomKind.Boss)
+                remaining.Remove(next.Value);
+
             roomIndex++;
-            entered = false;
+            currentKind = next.Value;
+            currentRoom = InstantiateRoom(currentKind, Vector3.zero, selectedExit);
+            builtRooms.Add(currentRoom);
+            EnterCurrentRoom(playerTransform);
+            Debug.Log("[T08.2] Physical door " + (leftRoute ? "LEFT" : "RIGHT") +
+                " -> " + currentKind);
+            return true;
+        }
+
+        private bool CloseXZ(Vector3 a, Vector3 b)
+        {
+            a.y = 0f;
+            b.y = 0f;
+            return (a - b).sqrMagnitude <= doorTriggerRadius * doorTriggerRadius;
+        }
+
+        private void TeleportTo(Vector3 position)
+        {
+            if (player == null) return;
+            CharacterController character = player.GetComponent<CharacterController>();
+            if (character != null) character.enabled = false;
+            player.position = position;
+            if (character != null) character.enabled = true;
         }
 
         public void CloseMap()
         {
-            if (generatedRoot != null) Destroy(generatedRoot);
-            generatedRoot = null;
-            for (int i = 0; i < modules.Length; i++) modules[i] = null;
-            if (originalFloor != null) originalFloor.SetActive(floorWasActive);
+            doorsUnlocked = false;
+            entered = false;
+            if (root != null) Destroy(root);
+            root = null;
+            currentRoom = null;
+            builtRooms.Clear();
+            remaining.Clear();
+            if (originalFloor != null) originalFloor.SetActive(originalFloorActive);
         }
     }
 }
