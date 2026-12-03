@@ -294,7 +294,7 @@ namespace CivilizationExchange
             GameObject card = ContentCard(pages[4], "MISSION DISPATCH");
             missionText = Label("MissionDescription", card.transform,
                 "AI SECTOR OPERATION\n\n3 random normal rooms + 1 final Boss.\n" +
-                "Select a technology collectible before deployment.\n" +
+                "Acquire skills inside combat and technology rooms.\n" +
                 "Victory: stock +10%, presidential favor +15.\n" +
                 "Failure: stock -10%, presidential favor -15.",
                 23, TextColor, new Vector2(0, 1), new Vector2(1, 1),

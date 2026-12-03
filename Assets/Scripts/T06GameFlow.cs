@@ -19,7 +19,9 @@ namespace CivilizationExchange
         private Vector3 originalPosition;
         private bool initialized;
         private bool victory;
-        private bool eventOpen;
+        private bool eventOpen, combatReward;
+        private S01RunSkills skills;
+        private int[] offers;
         private T07CollectibleManager collectibles;
         private T08RandomRoomMap map;
         private T09StockMarket stockMarket;
@@ -57,6 +59,7 @@ namespace CivilizationExchange
 
             collectibles = gameObject.AddComponent<T07CollectibleManager>();
             collectibles.Initialize(controller, shooter);
+            skills = player.gameObject.AddComponent<S01RunSkills>();
             // Prefer a scene-authored map component so the art team can
             // assign room prefab references in the Inspector before Play.
             map = FindFirstObjectByType<T08RandomRoomMap>();
@@ -89,6 +92,8 @@ namespace CivilizationExchange
             if (collectibles != null) collectibles.ResetRunEffects();
             if (map != null) map.CloseMap();
             eventOpen = false;
+            offers = null;
+            if (skills != null) skills.ResetRun();
             phase = Phase.Office;
             Time.timeScale = 0f;
             SetGameplayEnabled(false);
@@ -100,27 +105,38 @@ namespace CivilizationExchange
         {
             if (setup == null || playerHealth == null || playerTransform == null) return;
 
-            // Prepare the new battle, then pause for the T07 reward choice.
             if (collectibles != null) collectibles.ResetRunEffects();
-            Time.timeScale = 1f;
-            playerTransform.position = originalPosition;
+            skills.ResetRun();
+            offers=null; eventOpen=false; combatReward=false;
+            Time.timeScale=1f;
+            playerTransform.position=originalPosition;
             playerHealth.ResetToMaximum();
-            if (map != null) map.CreateNewRun();
-            SetGameplayEnabled(false);
-            phase = Phase.Reward;
-            Time.timeScale = 0f;
-
-            Debug.Log("[T07] Choose one technology collectible before battle.");
+            if(map!=null)map.CreateNewRun();
+            EnterMapRoom();
         }
 
-        private void SelectCollectible(int index)
+        private void OpenSkills(bool combat)
         {
-            if (phase != Phase.Reward || collectibles == null) return;
+            combatReward=combat;
+            offers=skills.Offer();
+            phase=Phase.Reward;
+            SetGameplayEnabled(false);
+            Time.timeScale=0f;
+        }
 
-            collectibles.ChooseForRun(index);
-            Time.timeScale = 1f;
-            EnterMapRoom();
-            Debug.Log("[T07] Battle started with " + collectibles.CurrentItemName);
+        private void SelectSkill(int id)
+        {
+            if(phase!=Phase.Reward || offers==null)return;
+            if(id>=0 && System.Array.IndexOf(offers,id)<0)return;
+            if(id<0 && offers.Length!=0)return;
+            if(id>=0)skills.Choose(id);
+            offers=null;
+            if(!combatReward)map.CompleteTechChoice();
+            combatReward=false;
+            phase=Phase.RoomClear;
+            map.UnlockExits();
+            Time.timeScale=1f;
+            SetGameplayEnabled(true);
         }
 
         private void EnterMapRoom()
@@ -171,9 +187,8 @@ namespace CivilizationExchange
             if(map != null && map.HasRoomChoice && !eventOpen &&
                 map.NearTerminal(playerTransform) && C03Interact.Pressed())
             {
-                eventOpen=true;
-                SetGameplayEnabled(false);
-                Time.timeScale=0f;
+                if(map.IsTechRoom) OpenSkills(false);
+                else {eventOpen=true;SetGameplayEnabled(false);Time.timeScale=0f;}
                 return;
             }
             if(eventOpen) return;
@@ -181,6 +196,7 @@ namespace CivilizationExchange
             {
                 if (map.IsBossRoom)
                     FinishMission(true);
+                else if(map.IsCombatRoom) OpenSkills(true);
                 else
                 {
                     phase = Phase.RoomClear;
@@ -201,7 +217,7 @@ namespace CivilizationExchange
 
             // Only a successful run adds the chosen item to the office
             // collection; a failed run loses the item.
-            if (collectibles != null) collectibles.FinalizeRun(victory);
+            // Physical collectibles are handled separately in S03.
             if (stockMarket != null) stockMarket.ApplyMissionResult(victory);
             if (presidentialFavor != null)
                 presidentialFavor.ApplyMissionResult(victory, stockMarket);
@@ -237,21 +253,16 @@ namespace CivilizationExchange
 
             if (phase == Phase.Reward)
             {
-                GUI.Box(new Rect(x, y - 28f, width, 302f),
-                    "T07 - CHOOSE ONE TECHNOLOGY");
-                GUI.Label(new Rect(x + 20f, y + 4f, width - 40f, 26f),
-                    "Temporary bonus for this mission:");
-                if (GUI.Button(new Rect(x + 20f, y + 44f, width - 40f, 54f),
-                    "1. ENHANCED CHIP - Damage +20%"))
-                    SelectCollectible(0);
-                if (GUI.Button(new Rect(x + 20f, y + 108f, width - 40f, 54f),
-                    "2. OVERCLOCK MODULE - Attack cooldown -20%"))
-                    SelectCollectible(1);
-                if (GUI.Button(new Rect(x + 20f, y + 172f, width - 40f, 54f),
-                    "3. MOTION CHIP - Movement speed +20%"))
-                    SelectCollectible(2);
-                GUI.Label(new Rect(x + 20f, y + 242f, width - 40f, 22f),
-                    "Success = add to collection; failure = lost.");
+                GUI.Box(new Rect(x,y,width,300f),"TECHNOLOGY UPGRADE");
+                if(offers!=null)
+                {
+                    for(int i=0;i<offers.Length;i++)
+                    {
+                        int id=offers[i];
+                        if(GUI.Button(new Rect(x+20,y+40+i*73,width-40,64),skills.Description(id)))SelectSkill(id);
+                    }
+                    if(offers.Length==0 && GUI.Button(new Rect(x+20,y+50,width-40,60),"ALL MAXED - CONTINUE"))SelectSkill(-1);
+                }
             }
             else if (phase == Phase.Battle)
             {
@@ -264,8 +275,7 @@ namespace CivilizationExchange
                         playerHealth.CurrentHealth.ToString("0") : "0"));
                 GUI.Label(new Rect(22f, 82f, 310f, 22f), "Enemies left: " + count);
                 GUI.Label(new Rect(22f, 104f, 310f, 22f),
-                    "Equipped: " + (collectibles != null ?
-                        collectibles.CurrentItemName : "None"));
+                    "Skills: " + skills.Summary);
                 GUI.Label(new Rect(22f, 126f, 310f, 22f),
                     "WASD / Left-click or J");
 
@@ -305,11 +315,9 @@ namespace CivilizationExchange
                     victory ? "Enemies cleared. Report to the President."
                             : "Mission failed. The President is displeased.");
                 GUI.Label(new Rect(x + 20f, y + 73f, width - 40f, 24f),
-                    "Item: " + (collectibles != null ?
-                        collectibles.CurrentItemName : "None"));
+                    "Skills: " + skills.Summary);
                 GUI.Label(new Rect(x + 20f, y + 100f, width - 40f, 24f),
-                    victory ? "Collectible added to office collection."
-                            : "Collectible lost; no new collection record.");
+                    "Run skills reset on return.");
                 GUI.Label(new Rect(x + 20f, y + 131f, width - 40f, 24f),
                     "Runs: " + completedRuns + "  Wins: " + victories +
                     "  Losses: " + defeats);
