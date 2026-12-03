@@ -332,6 +332,7 @@ namespace CivilizationExchange
             ai.detectionRange = 30f;
             ai.stoppingDistance = boss ? 2f : 1.4f;
             ai.attackRange = boss ? 2.3f : 1.7f;
+            if (!boss) R03PawnVisual.Attach(enemy, "EnemyPawn");
         }
 
         public void ResolveRoomChoice(int index, CombatHealth health, PlayerShooter shooter)

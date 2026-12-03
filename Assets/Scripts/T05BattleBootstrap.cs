@@ -37,6 +37,7 @@ namespace CivilizationExchange
             }
 
             GameObject player = controller.gameObject;
+            R03PawnVisual.Attach(player, "PlayerPawn");
             playerHealth = player.GetComponent<CombatHealth>();
             if (playerHealth == null)
             {
