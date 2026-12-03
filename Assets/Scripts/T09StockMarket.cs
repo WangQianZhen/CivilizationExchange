@@ -83,6 +83,25 @@ namespace CivilizationExchange
             LastMessage = "Enter a positive whole number of shares.";
         }
 
+        public void ApplyPolicyShock(decimal multiplier, string description)
+        {
+            // A single, additional price adjustment after normal mission
+            // settlement. This is virtual currency and not a real market.
+            if (multiplier <= 0m || multiplier > 1m)
+                return;
+
+            decimal oldPrice = SharePrice;
+            SharePrice = Math.Max(0.01m,
+                Math.Round(SharePrice * multiplier, 2,
+                    MidpointRounding.AwayFromZero));
+
+            LastPriceChangeText += " | POLICY: $" + Money(oldPrice) +
+                " -> $" + Money(SharePrice);
+            LastMessage = description;
+            Debug.Log("[T09/T10] " + description + "; $" +
+                Money(oldPrice) + " -> $" + Money(SharePrice));
+        }
+
         public void ApplyMissionResult(bool success)
         {
             decimal oldPrice = SharePrice;

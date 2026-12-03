@@ -22,6 +22,7 @@ namespace CivilizationExchange
         private T07CollectibleManager collectibles;
         private T08RandomRoomMap map;
         private T09StockMarket stockMarket;
+        private T10PresidentialFavor presidentialFavor;
         private string tradeQuantity = "1";
         private int completedRuns;
         private int victories;
@@ -51,6 +52,7 @@ namespace CivilizationExchange
             if (map == null) map = gameObject.AddComponent<T08RandomRoomMap>();
             map.Initialize(playerTransform, originalPosition);
             stockMarket = gameObject.AddComponent<T09StockMarket>();
+            presidentialFavor = gameObject.AddComponent<T10PresidentialFavor>();
 
             initialized = true;
             EnterOffice();
@@ -170,6 +172,8 @@ namespace CivilizationExchange
             // collection; a failed run loses the item.
             if (collectibles != null) collectibles.FinalizeRun(victory);
             if (stockMarket != null) stockMarket.ApplyMissionResult(victory);
+            if (presidentialFavor != null)
+                presidentialFavor.ApplyMissionResult(victory, stockMarket);
 
             SetGameplayEnabled(false);
             Time.timeScale = 0f;
@@ -196,11 +200,11 @@ namespace CivilizationExchange
 
             float width = Mathf.Min(420f, Screen.width - 24f);
             float x = (Screen.width - width) * 0.5f;
-            float y = Mathf.Max(12f, (Screen.height - 460f) * 0.5f);
+            float y = Mathf.Max(12f, (Screen.height - 520f) * 0.5f);
 
             if (phase == Phase.Office)
             {
-                GUI.Box(new Rect(x, y, width, 434f), "OFFICE - Civilization Exchange");
+                GUI.Box(new Rect(x, y, width, 500f), "OFFICE - Civilization Exchange");
                 GUI.Label(new Rect(x + 20f, y + 30f, width - 40f, 24f),
                     "President's Office | Fictional AI Sector");
                 GUI.Label(new Rect(x + 20f, y + 60f, width - 40f, 22f),
@@ -239,7 +243,16 @@ namespace CivilizationExchange
                         "Mission win: price +10% | loss: price -10%");
                 }
 
-                if (GUI.Button(new Rect(x + 20f, y + 358f, width - 40f, 51f),
+                if (presidentialFavor != null)
+                {
+                    GUI.Label(new Rect(x + 20f, y + 327f, width - 40f, 23f),
+                        "PRESIDENT FAVOR: " + presidentialFavor.Favor +
+                        "/100 (" + presidentialFavor.CurrentStatus + ")");
+                    GUI.Label(new Rect(x + 20f, y + 351f, width - 40f, 23f),
+                        presidentialFavor.LastPolicyMessage);
+                }
+
+                if (GUI.Button(new Rect(x + 20f, y + 418f, width - 40f, 52f),
                     "START MISSION"))
                     BeginMission();
             }
@@ -305,7 +318,7 @@ namespace CivilizationExchange
             }
             else if (phase == Phase.Result)
             {
-                GUI.Box(new Rect(x, y, width, 300f),
+                GUI.Box(new Rect(x, y, width, 394f),
                     victory ? "MISSION SUCCESS" : "MISSION FAILED");
                 GUI.Label(new Rect(x + 20f, y + 40f, width - 40f, 26f),
                     victory ? "Enemies cleared. Report to the President."
@@ -327,7 +340,17 @@ namespace CivilizationExchange
                         "Cash: $" + stockMarket.CashText +
                         "  Total assets: $" + stockMarket.NetWorthText);
                 }
-                if (GUI.Button(new Rect(x + 20f, y + 231f, width - 40f, 48f),
+                if (presidentialFavor != null)
+                {
+                    GUI.Label(new Rect(x + 20f, y + 228f, width - 40f, 23f),
+                        presidentialFavor.LastFavorChange);
+                    GUI.Label(new Rect(x + 20f, y + 255f, width - 40f, 42f),
+                        presidentialFavor.LastPolicyMessage);
+                    GUI.Label(new Rect(x + 20f, y + 299f, width - 40f, 23f),
+                        "Current favor: " + presidentialFavor.Favor +
+                        "/100   Policy events: " + presidentialFavor.PolicyEventCount);
+                }
+                if (GUI.Button(new Rect(x + 20f, y + 334f, width - 40f, 45f),
                     "RETURN TO OFFICE"))
                     EnterOffice();
             }
