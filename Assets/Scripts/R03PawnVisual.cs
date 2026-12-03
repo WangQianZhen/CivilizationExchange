@@ -40,27 +40,89 @@ namespace CivilizationExchange
             Renderer[] originals = actor.GetComponentsInChildren<Renderer>(true);
             Collider col = actor.GetComponent<CharacterController>();
             if (col == null) col = actor.GetComponent<Collider>();
+            // Newly spawned colliders may still report stale world bounds
+            // before the next physics sync. Read their local shape instead.
             float foot = -1f;
             float height = 2f;
-            if (col != null)
+            if (col is CharacterController controller)
             {
-                foot = col.bounds.min.y - actor.transform.position.y;
-                height = col.bounds.size.y;
+                height = controller.height;
+                foot = controller.center.y - height * 0.5f;
             }
+            else if (col is CapsuleCollider capsule && capsule.direction == 1)
+            {
+                height = capsule.height;
+                foot = capsule.center.y - height * 0.5f;
+            }
+            else if (col != null)
+            {
+                Physics.SyncTransforms();
+                float worldScale = Mathf.Max(.001f, Mathf.Abs(actor.transform.lossyScale.y));
+                if (col.bounds.size.y > .01f)
+                {
+                    foot = (col.bounds.min.y - actor.transform.position.y) / worldScale;
+                    height = col.bounds.size.y / worldScale;
+                }
+            }
+
             GameObject instance = Instantiate(prefab, actor.transform, false);
             instance.name = "R03 " + prefabName;
-            instance.transform.localPosition = new Vector3(0f,
-                foot / Mathf.Max(.001f, Mathf.Abs(actor.transform.lossyScale.y)), 0f);
-            float scale = height / (1.86f * Mathf.Max(.001f, Mathf.Abs(actor.transform.lossyScale.y)));
-            instance.transform.localScale = Vector3.one * scale;
+            instance.transform.localPosition = new Vector3(0f, foot, 0f);
+            instance.transform.localScale = Vector3.one * (height / 1.86f);
+            instance.SetActive(true);
             foreach (Collider child in instance.GetComponentsInChildren<Collider>(true))
                 child.enabled = false;
+
+            // Only remove the original visual after a usable mesh exists.
+            bool valid = false;
+            foreach (MeshRenderer renderer in instance.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                MeshFilter filter = renderer.GetComponent<MeshFilter>();
+                if (filter == null || filter.sharedMesh == null ||
+                    !renderer.gameObject.activeInHierarchy) continue;
+                renderer.enabled = true;
+                valid = true;
+            }
+            if (!valid)
+            {
+                Destroy(instance);
+                Debug.LogWarning("[R03] Invalid pawn mesh; keeping visible capsule: " + actor.name);
+                return;
+            }
+
             foreach (Renderer original in originals) original.enabled = false;
             R03PawnVisual visual = actor.AddComponent<R03PawnVisual>();
             visual.model = instance.transform;
             visual.viewCamera = Camera.main;
             visual.LateUpdate();
+            // A small ground ring makes white enemies readable even under
+            // a dark camera angle or if their paper silhouette is occluded.
+            if (prefabName == "EnemyPawn") visual.AddEnemyMarker(foot);
             Debug.Log("[R03] Attached " + prefabName + " to " + actor.name);
+        }
+
+        private void AddEnemyMarker(float foot)
+        {
+            var marker = new GameObject("Enemy visibility ring");
+            marker.transform.SetParent(transform, false);
+            marker.transform.localPosition = new Vector3(0f, foot + .06f, 0f);
+            var ring = marker.AddComponent<LineRenderer>();
+            ring.useWorldSpace = false;
+            ring.loop = true;
+            ring.positionCount = 32;
+            ring.startWidth = ring.endWidth = .055f;
+            Shader shader = Shader.Find("Sprites/Default");
+            if (shader != null)
+            {
+                var mat = new Material(shader);
+                ring.sharedMaterial = mat;
+            }
+            ring.startColor = ring.endColor = new Color(1f, .55f, .3f);
+            for (int i = 0; i < 32; i++)
+            {
+                float a = i * Mathf.PI * 2f / 32;
+                ring.SetPosition(i, new Vector3(Mathf.Cos(a)*.72f,0f,Mathf.Sin(a)*.72f));
+            }
         }
 
         private void LateUpdate()
