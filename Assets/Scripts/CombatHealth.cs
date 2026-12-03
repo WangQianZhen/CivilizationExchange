@@ -13,7 +13,7 @@ namespace CivilizationExchange
             CurrentHealth = maxHealth;
         }
 
-        public void TakeDamage(float amount)
+        public void ResetToMaximum()\n        {\n            CurrentHealth = maxHealth;\n        }\n\n        public void TakeDamage(float amount)
         {
             if (CurrentHealth <= 0f || amount <= 0f) return;
 
