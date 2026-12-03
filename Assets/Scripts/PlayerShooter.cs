@@ -84,18 +84,26 @@ namespace CivilizationExchange
             direction.Normalize();
             nextAttackTime = Time.time + attackCooldown;
 
+            S01RunSkills skills = GetComponent<S01RunSkills>();
+            int count = 1 + (skills != null ? skills.Level(0) : 0);
+            for(int i=0;i<count;i++)
+            {
+            float offset=(i-(count-1)*.5f)*.35f;
+            Vector3 side=Vector3.Cross(Vector3.up,direction);
             GameObject shot = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             shot.name = "T05 Projectile";
             shot.transform.localScale = Vector3.one * 0.28f;
             shot.transform.position = transform.position +
-                Vector3.up * spawnHeight + direction * spawnForwardOffset;
+                Vector3.up * spawnHeight + direction * spawnForwardOffset + side*offset;
 
             Collider primitiveCollider = shot.GetComponent<Collider>();
-            if (primitiveCollider != null) Destroy(primitiveCollider);
+            if (primitiveCollider != null) { primitiveCollider.enabled=false; Destroy(primitiveCollider); }
 
             CombatProjectile projectile = shot.AddComponent<CombatProjectile>();
             projectile.Initialize(direction, transform, attackDamage);
 
+            }
+            if(skills!=null)skills.OnVolley();
             GetComponent<R04PawnMotion>()?.PlayAttack();
             ShotsFired++;
             LastShotInput = mouseAttack ? "Mouse Left" : "Keyboard J";

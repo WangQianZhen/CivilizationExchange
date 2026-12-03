@@ -51,9 +51,16 @@ namespace CivilizationExchange
             return true;
         }
 
+        public static void ClearAll()
+        {
+            foreach(var shot in FindObjectsByType<CombatProjectile>(FindObjectsSortMode.None))
+            { shot.initialized=false; Destroy(shot.gameObject); }
+        }
+
         private void Update()
         {
-            if (!initialized) return;
+            if (!initialized || Time.timeScale<=0f) return;
+            if(source==null){Destroy(gameObject);return;}
 
             // Sweep queries can miss a collider when the projectile starts
             // already overlapping it, especially while enemies chase closely.

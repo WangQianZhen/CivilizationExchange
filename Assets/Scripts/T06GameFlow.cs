@@ -94,6 +94,7 @@ namespace CivilizationExchange
             eventOpen = false;
             offers = null;
             if (skills != null) skills.ResetRun();
+            CombatProjectile.ClearAll();
             phase = Phase.Office;
             Time.timeScale = 0f;
             SetGameplayEnabled(false);
@@ -117,6 +118,7 @@ namespace CivilizationExchange
 
         private void OpenSkills(bool combat)
         {
+            CombatProjectile.ClearAll();
             combatReward=combat;
             offers=skills.Offer();
             phase=Phase.Reward;
@@ -171,6 +173,7 @@ namespace CivilizationExchange
             {
                 if (map != null && map.TryWalkThroughDoor(playerTransform))
                 {
+                    CombatProjectile.ClearAll();
                     phase = Phase.Battle;
                     SetGameplayEnabled(true);
                 }
@@ -209,6 +212,7 @@ namespace CivilizationExchange
 
         private void FinishMission(bool succeeded)
         {
+            CombatProjectile.ClearAll();
             phase = Phase.Result;
             victory = succeeded;
             completedRuns++;
