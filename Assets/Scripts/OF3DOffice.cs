@@ -58,11 +58,10 @@ namespace CivilizationExchange
   {
    active=false;nearest=-1;ui.CloseOfficePanel();if(room!=null)room.SetActive(false);player.aimTowardMouse=previousAim;
   }
-  private void SnapCamera()
+  public void SnapCamera()
   {
    var follow=FindFirstObjectByType<TopDownCameraFollow>();if(follow==null)return;
-   follow.transform.position=player.transform.position+follow.offset;
-   if(follow.lookAtTarget)follow.transform.rotation=Quaternion.LookRotation(player.transform.position-follow.transform.position,Vector3.up);
+   follow.SnapToTarget();
   }
   private void RefreshDisplays()
   {

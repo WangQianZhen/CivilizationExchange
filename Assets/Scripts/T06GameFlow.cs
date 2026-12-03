@@ -164,6 +164,7 @@ namespace CivilizationExchange
             if (map == null) return;
             Time.timeScale = 1f;
             map.EnterCurrentRoom(playerTransform);
+            if(office3D!=null)office3D.SnapCamera();
             playerTransform.GetComponent<R04PawnMotion>()?.PlaySpawn();
             phase = Phase.Battle;
             SetGameplayEnabled(true);

@@ -15,6 +15,14 @@ namespace CivilizationExchange
 
         private Vector3 velocity;
 
+        public void SnapToTarget()
+        {
+            if(target==null)return;
+            velocity=Vector3.zero;
+            transform.position=target.position+offset;
+            if(lookAtTarget)transform.rotation=Quaternion.LookRotation(target.position-transform.position,Vector3.up);
+        }
+
         private void LateUpdate()
         {
             if (target == null) return;

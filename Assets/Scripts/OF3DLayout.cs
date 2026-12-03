@@ -8,7 +8,7 @@ namespace CivilizationExchange
         {var g=GameObject.CreatePrimitive(PrimitiveType.Cube);g.name=n;g.transform.SetParent(p,false);g.transform.localPosition=pos;g.transform.localScale=size;g.GetComponent<Renderer>().sharedMaterial=m;g.GetComponent<Collider>().enabled=solid;return g;}
         static Transform Node(Transform p,string n,Vector3 pos){var g=new GameObject(n);g.transform.SetParent(p,false);g.transform.localPosition=pos;return g.transform;}
         static void Sign(Transform p,string text,Vector3 pos,Color color)
-        {var t=Node(p,"Sign",pos);t.localRotation=Quaternion.Euler(0,180,0);var label=t.gameObject.AddComponent<TextMesh>();label.text=text;label.fontSize=64;label.characterSize=.095f;label.anchor=TextAnchor.MiddleCenter;label.alignment=TextAlignment.Center;label.color=color;}
+        {var t=Node(p,"Sign",pos);t.localRotation=Quaternion.identity;var label=t.gameObject.AddComponent<TextMesh>();label.text=text;label.fontSize=64;label.characterSize=.095f;label.anchor=TextAnchor.MiddleCenter;label.alignment=TextAlignment.Center;label.color=color;}
         public static GameObject Build()
         {
             var g=new GameObject("OF3D Presidential Office");var p=g.transform;
@@ -28,8 +28,9 @@ namespace CivilizationExchange
                 float x=s*3.1f;Box(p,"Flag pole",new Vector3(x-s*1.1f,3,12.1f),new Vector3(.09f,3.8f,.09f),gold,false);
                 Box(p,s<0?"National flag":"Administration flag",new Vector3(x,3.25f,12.06f),new Vector3(2.1f,2.7f,.09f),s<0?blue:red,false);
                 Box(p,"Flag fringe",new Vector3(x,1.93f,11.98f),new Vector3(2.1f,.12f,.1f),gold,false);
-                Box(p,"Flag emblem horizontal",new Vector3(x,3.25f,11.98f),new Vector3(1.0f,.16f,.08f),gold,false);
-                Box(p,"Flag emblem vertical",new Vector3(x,3.25f,11.98f),new Vector3(.16f,1.0f,.08f),gold,false);
+                var emblem=Box(p,"Flag diamond",new Vector3(x,3.35f,11.98f),new Vector3(.63f,.63f,.08f),gold,false);emblem.transform.localRotation=Quaternion.Euler(0,0,45);
+                Box(p,"Flag pedestal",new Vector3(x,2.84f,11.98f),new Vector3(.90f,.13f,.08f),gold,false);
+                Box(p,"Flag stem",new Vector3(x,3.03f,11.98f),new Vector3(.23f,.35f,.08f),gold,false);
                 Box(p,"Gold pilaster",new Vector3(s*5,2.6f,12.3f),new Vector3(.12f,4.6f,.14f),gold,false);
             }
             Sign(p,"FEDERAL MARKET AUTHORITY",new Vector3(0,4.6f,12.05f),new Color(.9f,.78f,.52f));
@@ -48,6 +49,12 @@ namespace CivilizationExchange
             Box(p,"Dispatch screen",new Vector3(8,2.1f,-3.7f),new Vector3(4,1.25f,.22f),red,false);
             Node(p,"Station4",new Vector3(5,0,-4.5f));Sign(p,"05 OPERATIONS",new Vector3(8,3,-3.9f),Color.white);
             Node(p,"Spawn",new Vector3(0,0,-10));
+            for(int i=0;i<5;i++)
+            {
+                var station=p.Find("Station"+i);
+                var marker=Box(p,"Interaction marker "+i,station.localPosition+new Vector3(0,.035f,0),new Vector3(1.3f,.04f,1.3f),i==4?red:i==2?paper:teal,false);
+                marker.transform.localRotation=Quaternion.Euler(0,45,0);
+            }
             foreach(float x in new[]{-7f,7f,0f}){var l=Node(p,"Office light",new Vector3(x,5,4)).gameObject.AddComponent<Light>();l.type=LightType.Point;l.range=16;l.intensity=5;l.color=new Color(1,.85f,.66f);}
             return g;
         }
