@@ -23,6 +23,15 @@ namespace CivilizationExchange
         private T08RandomRoomMap map;
         private T09StockMarket stockMarket;
         private T10PresidentialFavor presidentialFavor;
+        private O01OfficeUI officeUI;
+        public bool IsOffice => initialized && phase == Phase.Office;
+        public int CompletedRuns => completedRuns;
+        public int Victories => victories;
+        public int Defeats => defeats;
+        public void StartMissionFromOffice()
+        {
+            if (IsOffice) BeginMission();
+        }
         private string tradeQuantity = "1";
         private int completedRuns;
         private int victories;
@@ -55,6 +64,8 @@ namespace CivilizationExchange
             presidentialFavor = gameObject.AddComponent<T10PresidentialFavor>();
 
             initialized = true;
+            officeUI = gameObject.AddComponent<O01OfficeUI>();
+            officeUI.Initialize(this, stockMarket, presidentialFavor, collectibles);
             EnterOffice();
         }
 
@@ -196,67 +207,13 @@ namespace CivilizationExchange
 
         private void OnGUI()
         {
-            if (!initialized) return;
+            if (!initialized || phase == Phase.Office) return;
 
             float width = Mathf.Min(420f, Screen.width - 24f);
             float x = (Screen.width - width) * 0.5f;
             float y = Mathf.Max(12f, (Screen.height - 520f) * 0.5f);
 
-            if (phase == Phase.Office)
-            {
-                GUI.Box(new Rect(x, y, width, 500f), "OFFICE - Civilization Exchange");
-                GUI.Label(new Rect(x + 20f, y + 30f, width - 40f, 24f),
-                    "President's Office | Fictional AI Sector");
-                GUI.Label(new Rect(x + 20f, y + 60f, width - 40f, 22f),
-                    "Runs: " + completedRuns + "   Wins: " + victories +
-                    "   Losses: " + defeats);
-                GUI.Label(new Rect(x + 20f, y + 83f, width - 40f, 24f),
-                    "Collection: " + (collectibles != null ?
-                        collectibles.CollectionSummary : "None"));
-
-                if (stockMarket != null)
-                {
-                    GUI.Label(new Rect(x + 20f, y + 117f, width - 40f, 25f),
-                        "Company: " + stockMarket.CompanyName + " (fictional)");
-                    GUI.Label(new Rect(x + 20f, y + 143f, width - 40f, 24f),
-                        "Share price: $" + stockMarket.PriceText +
-                        "     Owned: " + stockMarket.Shares);
-                    GUI.Label(new Rect(x + 20f, y + 168f, width - 40f, 24f),
-                        "Cash: $" + stockMarket.CashText +
-                        "     Portfolio: $" + stockMarket.NetWorthText);
-
-                    GUI.Label(new Rect(x + 20f, y + 205f, 100f, 24f),
-                        "Quantity:");
-                    tradeQuantity = GUI.TextField(
-                        new Rect(x + 105f, y + 202f, 100f, 29f),
-                        tradeQuantity, 6);
-                    if (GUI.Button(new Rect(x + 218f, y + 200f, 79f, 33f),
-                        "BUY"))
-                        TradeShares(true);
-                    if (GUI.Button(new Rect(x + 303f, y + 200f, 79f, 33f),
-                        "SELL"))
-                        TradeShares(false);
-
-                    GUI.Label(new Rect(x + 20f, y + 245f, width - 40f, 42f),
-                        stockMarket.LastMessage);
-                    GUI.Label(new Rect(x + 20f, y + 293f, width - 40f, 24f),
-                        "Mission win: price +10% | loss: price -10%");
-                }
-
-                if (presidentialFavor != null)
-                {
-                    GUI.Label(new Rect(x + 20f, y + 327f, width - 40f, 23f),
-                        "PRESIDENT FAVOR: " + presidentialFavor.Favor +
-                        "/100 (" + presidentialFavor.CurrentStatus + ")");
-                    GUI.Label(new Rect(x + 20f, y + 351f, width - 40f, 23f),
-                        presidentialFavor.LastPolicyMessage);
-                }
-
-                if (GUI.Button(new Rect(x + 20f, y + 418f, width - 40f, 52f),
-                    "START MISSION"))
-                    BeginMission();
-            }
-            else if (phase == Phase.Reward)
+            if (phase == Phase.Reward)
             {
                 GUI.Box(new Rect(x, y - 28f, width, 302f),
                     "T07 - CHOOSE ONE TECHNOLOGY");
