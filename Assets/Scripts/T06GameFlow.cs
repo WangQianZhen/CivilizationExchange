@@ -21,6 +21,8 @@ namespace CivilizationExchange
         private bool victory;
         private T07CollectibleManager collectibles;
         private T08RandomRoomMap map;
+        private T09StockMarket stockMarket;
+        private string tradeQuantity = "1";
         private int completedRuns;
         private int victories;
         private int defeats;
@@ -48,6 +50,7 @@ namespace CivilizationExchange
             map = FindFirstObjectByType<T08RandomRoomMap>();
             if (map == null) map = gameObject.AddComponent<T08RandomRoomMap>();
             map.Initialize(playerTransform, originalPosition);
+            stockMarket = gameObject.AddComponent<T09StockMarket>();
 
             initialized = true;
             EnterOffice();
@@ -166,11 +169,25 @@ namespace CivilizationExchange
             // Only a successful run adds the chosen item to the office
             // collection; a failed run loses the item.
             if (collectibles != null) collectibles.FinalizeRun(victory);
+            if (stockMarket != null) stockMarket.ApplyMissionResult(victory);
 
             SetGameplayEnabled(false);
             Time.timeScale = 0f;
             Debug.Log("[T06] Mission " + (victory ? "SUCCESS" : "FAILED") +
                 ". Runs: " + completedRuns);
+        }
+
+        private void TradeShares(bool isBuy)
+        {
+            if (phase != Phase.Office || stockMarket == null) return;
+            if (!int.TryParse(tradeQuantity, out int quantity) || quantity <= 0)
+            {
+                stockMarket.ReportInvalidQuantity();
+                return;
+            }
+
+            if (isBuy) stockMarket.Buy(quantity);
+            else stockMarket.Sell(quantity);
         }
 
         private void OnGUI()
@@ -179,22 +196,50 @@ namespace CivilizationExchange
 
             float width = Mathf.Min(420f, Screen.width - 24f);
             float x = (Screen.width - width) * 0.5f;
-            float y = Mathf.Max(20f, (Screen.height - 280f) * 0.5f);
+            float y = Mathf.Max(12f, (Screen.height - 460f) * 0.5f);
 
             if (phase == Phase.Office)
             {
-                GUI.Box(new Rect(x, y, width, 240f), "OFFICE - Civilization Exchange");
-                GUI.Label(new Rect(x + 20f, y + 42f, width - 40f, 28f),
-                    "President's Office - Prototype");
-                GUI.Label(new Rect(x + 20f, y + 78f, width - 40f, 22f),
-                    "Choose mission: AI industry (demo)");
-                GUI.Label(new Rect(x + 20f, y + 105f, width - 40f, 24f),
-                    "Completed: " + completedRuns + "   Wins: " + victories +
+                GUI.Box(new Rect(x, y, width, 434f), "OFFICE - Civilization Exchange");
+                GUI.Label(new Rect(x + 20f, y + 30f, width - 40f, 24f),
+                    "President's Office | Fictional AI Sector");
+                GUI.Label(new Rect(x + 20f, y + 60f, width - 40f, 22f),
+                    "Runs: " + completedRuns + "   Wins: " + victories +
                     "   Losses: " + defeats);
-                GUI.Label(new Rect(x + 20f, y + 132f, width - 40f, 24f),
+                GUI.Label(new Rect(x + 20f, y + 83f, width - 40f, 24f),
                     "Collection: " + (collectibles != null ?
                         collectibles.CollectionSummary : "None"));
-                if (GUI.Button(new Rect(x + 20f, y + 160f, width - 40f, 48f),
+
+                if (stockMarket != null)
+                {
+                    GUI.Label(new Rect(x + 20f, y + 117f, width - 40f, 25f),
+                        "Company: " + stockMarket.CompanyName + " (fictional)");
+                    GUI.Label(new Rect(x + 20f, y + 143f, width - 40f, 24f),
+                        "Share price: $" + stockMarket.PriceText +
+                        "     Owned: " + stockMarket.Shares);
+                    GUI.Label(new Rect(x + 20f, y + 168f, width - 40f, 24f),
+                        "Cash: $" + stockMarket.CashText +
+                        "     Portfolio: $" + stockMarket.NetWorthText);
+
+                    GUI.Label(new Rect(x + 20f, y + 205f, 100f, 24f),
+                        "Quantity:");
+                    tradeQuantity = GUI.TextField(
+                        new Rect(x + 105f, y + 202f, 100f, 29f),
+                        tradeQuantity, 6);
+                    if (GUI.Button(new Rect(x + 218f, y + 200f, 79f, 33f),
+                        "BUY"))
+                        TradeShares(true);
+                    if (GUI.Button(new Rect(x + 303f, y + 200f, 79f, 33f),
+                        "SELL"))
+                        TradeShares(false);
+
+                    GUI.Label(new Rect(x + 20f, y + 245f, width - 40f, 42f),
+                        stockMarket.LastMessage);
+                    GUI.Label(new Rect(x + 20f, y + 293f, width - 40f, 24f),
+                        "Mission win: price +10% | loss: price -10%");
+                }
+
+                if (GUI.Button(new Rect(x + 20f, y + 358f, width - 40f, 51f),
                     "START MISSION"))
                     BeginMission();
             }
@@ -260,21 +305,29 @@ namespace CivilizationExchange
             }
             else if (phase == Phase.Result)
             {
-                GUI.Box(new Rect(x, y, width, 240f),
+                GUI.Box(new Rect(x, y, width, 300f),
                     victory ? "MISSION SUCCESS" : "MISSION FAILED");
-                GUI.Label(new Rect(x + 20f, y + 58f, width - 40f, 26f),
+                GUI.Label(new Rect(x + 20f, y + 40f, width - 40f, 26f),
                     victory ? "Enemies cleared. Report to the President."
                             : "Mission failed. The President is displeased.");
-                GUI.Label(new Rect(x + 20f, y + 96f, width - 40f, 24f),
+                GUI.Label(new Rect(x + 20f, y + 73f, width - 40f, 24f),
                     "Item: " + (collectibles != null ?
                         collectibles.CurrentItemName : "None"));
-                GUI.Label(new Rect(x + 20f, y + 123f, width - 40f, 24f),
+                GUI.Label(new Rect(x + 20f, y + 100f, width - 40f, 24f),
                     victory ? "Collectible added to office collection."
                             : "Collectible lost; no new collection record.");
-                GUI.Label(new Rect(x + 20f, y + 144f, width - 40f, 24f),
+                GUI.Label(new Rect(x + 20f, y + 131f, width - 40f, 24f),
                     "Runs: " + completedRuns + "  Wins: " + victories +
                     "  Losses: " + defeats);
-                if (GUI.Button(new Rect(x + 20f, y + 179f, width - 40f, 43f),
+                if (stockMarket != null)
+                {
+                    GUI.Label(new Rect(x + 20f, y + 160f, width - 40f, 24f),
+                        stockMarket.LastPriceChangeText);
+                    GUI.Label(new Rect(x + 20f, y + 186f, width - 40f, 24f),
+                        "Cash: $" + stockMarket.CashText +
+                        "  Total assets: $" + stockMarket.NetWorthText);
+                }
+                if (GUI.Button(new Rect(x + 20f, y + 231f, width - 40f, 48f),
                     "RETURN TO OFFICE"))
                     EnterOffice();
             }
