@@ -19,6 +19,13 @@ namespace CivilizationExchange
             CurrentHealth = maxHealth;
         }
 
+        public void RestoreHealth(float amount)
+        {
+            if (CurrentHealth <= 0f || amount <= 0f) return;
+            CurrentHealth = Mathf.Min(maxHealth, CurrentHealth + amount);
+            Debug.Log(name + " healed to " + CurrentHealth + "/" + maxHealth);
+        }
+
         public void TakeDamage(float amount)
         {
             if (CurrentHealth <= 0f || amount <= 0f) return;

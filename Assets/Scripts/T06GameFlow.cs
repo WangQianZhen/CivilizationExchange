@@ -8,7 +8,7 @@ namespace CivilizationExchange
     /// </summary>
     public sealed class T06GameFlow : MonoBehaviour
     {
-        private enum Phase { Office, Reward, Battle, Result }
+        private enum Phase { Office, Reward, Battle, RoomClear, Result }
 
         private Phase phase = Phase.Office;
         private T05BattleBootstrap setup;
@@ -20,6 +20,7 @@ namespace CivilizationExchange
         private bool initialized;
         private bool victory;
         private T07CollectibleManager collectibles;
+        private T08RandomRoomMap map;
         private int completedRuns;
         private int victories;
         private int defeats;
@@ -42,6 +43,9 @@ namespace CivilizationExchange
 
             collectibles = gameObject.AddComponent<T07CollectibleManager>();
             collectibles.Initialize(controller, shooter);
+            map = GetComponent<T08RandomRoomMap>();
+            if (map == null) map = gameObject.AddComponent<T08RandomRoomMap>();
+            map.Initialize(playerTransform, originalPosition);
 
             initialized = true;
             EnterOffice();
@@ -61,6 +65,7 @@ namespace CivilizationExchange
         private void EnterOffice()
         {
             if (collectibles != null) collectibles.ResetRunEffects();
+            if (map != null) map.CloseMap();
             phase = Phase.Office;
             Time.timeScale = 0f;
             SetGameplayEnabled(false);
@@ -75,7 +80,7 @@ namespace CivilizationExchange
             Time.timeScale = 1f;
             playerTransform.position = originalPosition;
             playerHealth.ResetToMaximum();
-            setup.ResetBattle(playerTransform);
+            if (map != null) map.CreateNewRun();
             SetGameplayEnabled(false);
             phase = Phase.Reward;
             Time.timeScale = 0f;
@@ -89,9 +94,30 @@ namespace CivilizationExchange
 
             collectibles.ChooseForRun(index);
             Time.timeScale = 1f;
+            EnterMapRoom();
+            Debug.Log("[T07] Battle started with " + collectibles.CurrentItemName);
+        }
+
+        private void EnterMapRoom()
+        {
+            if (map == null) return;
+            Time.timeScale = 1f;
+            map.EnterCurrentRoom(playerTransform);
             phase = Phase.Battle;
             SetGameplayEnabled(true);
-            Debug.Log("[T07] Battle started with " + collectibles.CurrentItemName);
+        }
+
+        private void GoToNextRoom()
+        {
+            if (phase != Phase.RoomClear || map == null || map.IsBossRoom) return;
+            map.AdvanceRoom();
+            EnterMapRoom();
+        }
+
+        private void ApplyRoomChoice(int index)
+        {
+            if (phase != Phase.Battle || map == null || !map.HasRoomChoice) return;
+            map.ResolveRoomChoice(index, playerHealth, shooter);
         }
 
         private void Update()
@@ -104,9 +130,17 @@ namespace CivilizationExchange
                 return;
             }
 
-            // T06 currently counts the two T05 practice enemies.
-            if (FindObjectsByType<EnemyChaseAI>(FindObjectsSortMode.None).Length == 0)
-                FinishMission(true);
+            if (map != null && map.IsCurrentRoomComplete)
+            {
+                if (map.IsBossRoom)
+                    FinishMission(true);
+                else
+                {
+                    phase = Phase.RoomClear;
+                    SetGameplayEnabled(false);
+                    Time.timeScale = 0f;
+                }
+            }
         }
 
         private void FinishMission(bool succeeded)
@@ -172,17 +206,44 @@ namespace CivilizationExchange
             }
             else if (phase == Phase.Battle)
             {
-                int count = FindObjectsByType<EnemyChaseAI>(FindObjectsSortMode.None).Length;
-                GUI.Box(new Rect(12f, 12f, 340f, 132f), "BATTLE - Mission in progress");
-                GUI.Label(new Rect(22f, 40f, 275f, 24f),
+                int count = map != null ? map.RemainingEnemies : 0;
+                GUI.Box(new Rect(12f, 12f, 340f, 160f), "BATTLE - Random Room Map");
+                GUI.Label(new Rect(22f, 38f, 310f, 22f),
+                    map != null ? map.RoomProgressText : "Room loading");
+                GUI.Label(new Rect(22f, 60f, 310f, 22f),
                     "Player HP: " + (playerHealth != null ?
                         playerHealth.CurrentHealth.ToString("0") : "0"));
-                GUI.Label(new Rect(22f, 65f, 275f, 24f), "Enemies left: " + count);
-                GUI.Label(new Rect(22f, 90f, 310f, 20f),
+                GUI.Label(new Rect(22f, 82f, 310f, 22f), "Enemies left: " + count);
+                GUI.Label(new Rect(22f, 104f, 310f, 22f),
                     "Equipped: " + (collectibles != null ?
                         collectibles.CurrentItemName : "None"));
-                GUI.Label(new Rect(22f, 112f, 310f, 20f),
+                GUI.Label(new Rect(22f, 126f, 310f, 22f),
                     "WASD / Left-click or J");
+
+                if (map != null && map.HasRoomChoice)
+                {
+                    GUI.Box(new Rect(x, y, width, 235f),
+                        map.IsTechRoom ? "TECH REWARD ROOM" : "RANDOM EVENT ROOM");
+                    GUI.Label(new Rect(x + 16f, y + 40f, width - 32f, 26f),
+                        map.RoomChoiceDescription);
+                    if (GUI.Button(new Rect(x + 20f, y + 82f, width - 40f, 52f),
+                        map.RoomChoiceOptionA))
+                        ApplyRoomChoice(0);
+                    if (GUI.Button(new Rect(x + 20f, y + 148f, width - 40f, 52f),
+                        map.RoomChoiceOptionB))
+                        ApplyRoomChoice(1);
+                }
+            }
+            else if (phase == Phase.RoomClear)
+            {
+                GUI.Box(new Rect(x, y, width, 240f), "ROOM COMPLETE");
+                GUI.Label(new Rect(x + 20f, y + 52f, width - 40f, 28f),
+                    map != null ? map.RoomProgressText : "");
+                GUI.Label(new Rect(x + 20f, y + 98f, width - 40f, 25f),
+                    "Continue to the next random room.");
+                if (GUI.Button(new Rect(x + 20f, y + 152f, width - 40f, 52f),
+                    "NEXT ROOM"))
+                    GoToNextRoom();
             }
             else if (phase == Phase.Result)
             {
