@@ -36,6 +36,8 @@ namespace CivilizationExchange
         private Text marketText;
         private Text feedbackText;
         private Text collectionText;
+        private readonly Text[] collectionStates=new Text[6];
+        private readonly Image[] collectionCards=new Image[6];
         private Text newsText;
         private Text missionText;
         private InputField quantityInput;
@@ -284,9 +286,15 @@ namespace CivilizationExchange
         private void BuildCollection()
         {
             GameObject card = ContentCard(pages[3], "TECH COLLECTION");
-            collectionText = Label("CollectionData", card.transform, "", 22,
-                TextColor, Vector2.zero, Vector2.one,
-                new Vector2(30, 40), new Vector2(-30, -95));
+            collectionText=Label("CollectionData",card.transform,"",22,TextColor,new Vector2(0,1),new Vector2(1,1),new Vector2(30,-105),new Vector2(-30,-70));
+            for(int i=0;i<6;i++)
+            {
+                int col=i%3,row=i/3;
+                var tile=Panel("Collection_"+i,card.transform,new Vector2(col/3f,.08f+(1-row)*.36f),new Vector2((col+1)/3f,.08f+(2-row)*.36f),new Vector2(16,8),new Vector2(-16,-8),Sidebar);
+                collectionCards[i]=tile.GetComponent<Image>();
+                Label("Name",tile.transform,T07CollectibleManager.ItemNames[i],28,TextColor,new Vector2(0,.4f),Vector2.one,Vector2.zero,Vector2.zero,TextAnchor.MiddleCenter);
+                collectionStates[i]=Label("State",tile.transform,"LOCKED",20,Secondary,Vector2.zero,new Vector2(1,.4f),Vector2.zero,Vector2.zero,TextAnchor.MiddleCenter);
+            }
         }
 
         private void BuildMissions()
@@ -351,12 +359,14 @@ namespace CivilizationExchange
                 "OWNED SHARES: " + market.Shares + "\n" +
                 "TOTAL ASSETS: $" + market.NetWorthText;
             feedbackText.text = market.LastMessage;
-            collectionText.text =
-                "ENHANCED CHIP  /  Damage +20%\n" +
-                "OVERCLOCK MODULE  /  Attack cooldown -20%\n" +
-                "MOTION CHIP  /  Movement +20%\n\n" +
-                "UNLOCKED THIS PLAY SESSION:\n" + collectibles.CollectionSummary +
-                "\n\nPermanent save will be implemented in T12.";
+            collectionText.text="COLLECTED "+collectibles.Count+"/6";
+            for(int i=0;i<6;i++)
+            {
+                bool unlocked=collectibles.IsCollected(i);
+                collectionCards[i].color=unlocked?new Color(.18f,.35f,.38f):Sidebar;
+                collectionStates[i].text=unlocked?"COLLECTED":"LOCKED";
+                collectionStates[i].color=unlocked?new Color(.55f,.9f,.75f):Secondary;
+            }
             if (newsSystem != null && newsSystem.HasNews)
             {
                 T11NewsSystem.NewsRecord latest = newsSystem.Latest;
